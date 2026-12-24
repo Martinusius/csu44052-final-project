@@ -10,6 +10,7 @@
 
 #include <vector>
 #include <map>
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <iomanip>
@@ -18,28 +19,22 @@
 #include <math.h>
 
 #include "common.h"
+#include "mesh.h"
+#include "world.h"
 
 static GLFWwindow *window;
-static int windowWidth = 1024;
-static int windowHeight = 768;
+static int windowWidth = 1280;
+static int windowHeight = 720;
 
 static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode);
-static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
 
 // OpenGL camera view parameters
 static glm::vec3 eye_center(-278.0f, 273.0f, 800.0f);
-static glm::vec3 lookat(-278.0f, 273.0f, 0.0f);
+static glm::vec3 lookat(0, 1, 0);
 static glm::vec3 up(0.0f, 1.0f, 0.0f);
-static float FoV = 45.0f;
-static float zNear = 600.0f;
-static float zFar = 1500.0f;
-
-// Lighting control
-const glm::vec3 wave500(0.0f, 255.0f, 146.0f);
-const glm::vec3 wave600(255.0f, 190.0f, 0.0f);
-const glm::vec3 wave700(205.0f, 0.0f, 0.0f);
-static glm::vec3 lightIntensity = 5.0f * (8.0f * wave500 + 15.6f * wave600 + 18.4f * wave700);
-static glm::vec3 lightPosition(-275.0f, 500.0f, -275.0f);
+static float FoV = 60.0f;
+static float zNear = 0.1f;
+static float zFar = 300.0f;
 
 // Shadow mapping
 static glm::vec3 lightUp(0, 0, 1);
@@ -50,12 +45,22 @@ static float depthFoV = 90.f;
 static float depthNear = 50.f;
 static float depthFar = 1200.f;
 
+glm::vec3 moonDirection = glm::normalize(glm::vec3(0.55f, 0.5f, -0.55f));
+
 // Animation
 static bool playAnimation = true;
 static float playbackSpeed = 1.0f;
 
-#include "cornell.h"
-#include "bot.h"
+// #include "bot.h"
+static float viewAzimuth = 0;
+static float viewPolar = (float)M_PI / 4.0f;
+static float viewDistance = 8;
+
+static void updateEye() {
+	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
+	eye_center.y = lookat.y + viewDistance * std::cos(viewPolar);
+	eye_center.z = lookat.z - viewDistance * std::sin(viewPolar) * std::sin(viewAzimuth);
+}
 
 int main(void) {
 	// Initialise GLFW
@@ -81,8 +86,6 @@ int main(void) {
 	// Ensure we can capture the escape key being pressed below
 	glfwSetInputMode(window, GLFW_STICKY_KEYS, GL_TRUE);
 	glfwSetKeyCallback(window, key_callback);
-
-	glfwSetCursorPosCallback(window, cursor_callback);
 
 	// Load OpenGL functions, gladLoadGL returns the loaded version, 0 on error.
 	int version = gladLoadGL(glfwGetProcAddress);
@@ -113,18 +116,35 @@ int main(void) {
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_CULL_FACE);
 
-	// Create the classical Cornell Box
-	CornellBox b;
-	b.initialize();
+	GLuint programID = LoadShadersFromFile(projectPath("shaders/scene.vert").c_str(), projectPath("shaders/scene.frag").c_str());
+	glUseProgram(programID);
+	auto uniform = [&](const char *name) { return glGetUniformLocation(programID, name); };
+	GLint mvpID = uniform("MVP");
+	GLint modelID = uniform("modelMatrix");
+	GLint materialID = uniform("material");
+	glUniform3fv(uniform("moonDirection"), 1, &moonDirection[0]);
 
-	// Our 3D character
-	MyBot bot;
-	bot.initialize();
+	Mesh box = Mesh::box();
+	Mesh ground;
+	ground.buildGround(0.0f, 0.0f, [](float x, float z) { return 0.0f; });
 
-	glm::mat4 botModel = glm::mat4();
-	botModel = glm::translate(botModel, glm::vec3(-278.0f, 0.0f, -280.0f));
-	botModel = glm::scale(botModel, glm::vec3(140.0f / 61.5f));
-	botModel = glm::translate(botModel, glm::vec3(-9.5f, -33.85f, 4.4f));
+	auto drawMesh = [&](const Mesh &mesh, glm::mat4 model, glm::mat4 vp, int material) {
+		glm::mat4 mvp = vp * model;
+		glUniformMatrix4fv(mvpID, 1, GL_FALSE, &mvp[0][0]);
+		glUniformMatrix4fv(modelID, 1, GL_FALSE, &model[0][0]);
+		glUniform1i(materialID, material);
+		mesh.draw();
+	};
+
+	auto drawShape = [&](const Shape &shape, glm::mat4 vp) {
+		glm::mat4 model = glm::translate(glm::mat4(1.0f), shape.center);
+		model = glm::scale(model, shape.half);
+		drawMesh(box, model, vp, shape.material);
+	};
+
+	std::vector<Shape> scene = {
+		{ WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
+	};
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -144,37 +164,19 @@ int main(void) {
 
 		if (playAnimation) {
 			time += deltaTime * playbackSpeed;
-			bot.update(time);
 		}
 
-		glm::vec3 lightTarget(lightPosition.x, 0.0f, lightPosition.z);
-		glm::mat4 lightViewMatrix = glm::lookAt(lightPosition, lightTarget, lightUp);
-		glm::mat4 lightProjectionMatrix = glm::perspective(glm::radians(depthFoV), (float)shadowMapWidth / shadowMapHeight, depthNear, depthFar);
-		glm::mat4 lightMVP = lightProjectionMatrix * lightViewMatrix;
-
-		glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
-		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
-		glClear(GL_DEPTH_BUFFER_BIT);
-		b.render(lightMVP, lightMVP);
-		bot.render(lightMVP, lightMVP, botModel);
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-		glViewport(0, 0, windowWidth, windowHeight);
+		updateEye();
+		glm::vec3 eye = eye_center;
+		glm::vec3 target = lookat;
+		glm::mat4 vp = projectionMatrix * glm::lookAt(eye, target, up);
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		viewMatrix = glm::lookAt(eye_center, lookat, up);
-		glm::mat4 vp = projectionMatrix * viewMatrix;
-
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, depthMapTexture);
-		glActiveTexture(GL_TEXTURE0);
-
-		b.render(vp, lightMVP);
-		bot.render(vp, lightMVP, botModel);
-
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, 0);
-		glActiveTexture(GL_TEXTURE0);
+		drawMesh(ground, glm::mat4(1.0f), vp, SNOW);
+		for (const Shape &shape : scene) {
+			drawShape(shape, vp);
+		}
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -198,8 +200,6 @@ int main(void) {
 	while (!glfwWindowShouldClose(window));
 
 	// Clean up
-	b.cleanup();
-	bot.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
@@ -210,31 +210,24 @@ int main(void) {
 static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode) {
 	if (key == GLFW_KEY_R && action == GLFW_PRESS) {
 		eye_center = glm::vec3(-278.0f, 273.0f, 800.0f);
-		lightPosition = glm::vec3(-275.0f, 500.0f, -275.0f);
 	}
 
 	if (key == GLFW_KEY_UP && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		eye_center.y += 20.0f;
+		viewPolar -= 0.1f;
+		viewPolar = std::clamp(viewPolar, 0.05f, (float)M_PI / 2);
 	}
 
 	if (key == GLFW_KEY_DOWN && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		eye_center.y -= 20.0f;
+		viewPolar += 0.1f;
+		viewPolar = std::clamp(viewPolar, 0.05f, (float)M_PI / 2);
 	}
 
 	if (key == GLFW_KEY_LEFT && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		eye_center.x -= 20.0f;
+		viewAzimuth -= 0.1f;
 	}
 
 	if (key == GLFW_KEY_RIGHT && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		eye_center.x += 20.0f;
-	}
-
-	if (key == GLFW_KEY_W && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		lightPosition.z -= 20.0f;
-	}
-
-	if (key == GLFW_KEY_S && (action == GLFW_REPEAT || action == GLFW_PRESS)) {
-		lightPosition.z += 20.0f;
+		viewAzimuth += 0.1f;
 	}
 
 	if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
@@ -243,21 +236,4 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 
 	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
 		glfwSetWindowShouldClose(window, GL_TRUE);
-}
-
-static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
-	if (xpos < 0 || xpos >= windowWidth || ypos < 0 || ypos > windowHeight)
-		return;
-
-	// Normalize to [0, 1]
-	float x = xpos / windowWidth;
-	float y = ypos / windowHeight;
-
-	// To [-1, 1] and flip y up
-	x = x * 2.0f - 1.0f;
-	y = 1.0f - y * 2.0f;
-
-	const float scale = 250.0f;
-	lightPosition.x = x * scale - 278;
-	lightPosition.y = y * scale + 278;
 }
