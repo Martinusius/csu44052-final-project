@@ -122,30 +122,41 @@ int main(void) {
 	GLint mvpID = uniform("MVP");
 	GLint modelID = uniform("modelMatrix");
 	GLint materialID = uniform("material");
+	GLint positionID = uniform("position");
+	GLint scaleID = uniform("scale");
+
 	glUniform3fv(uniform("moonDirection"), 1, &moonDirection[0]);
 
-	Mesh box = Mesh::box();
+	box = Mesh::box();
+	roof = Mesh::roof();
+	tree = Mesh::tree();
+
 	Mesh ground;
 	ground.buildGround(0.0f, 0.0f, [](float x, float z) { return 0.0f; });
 
-	auto drawMesh = [&](const Mesh &mesh, glm::mat4 model, glm::mat4 vp, int material) {
+	auto drawMesh = [&](const Mesh &mesh, glm::mat4 model, glm::mat4 vp, int material, glm::vec3 position, glm::vec3 scale) {
 		glm::mat4 mvp = vp * model;
 		glUniformMatrix4fv(mvpID, 1, GL_FALSE, &mvp[0][0]);
 		glUniformMatrix4fv(modelID, 1, GL_FALSE, &model[0][0]);
 		glUniform1i(materialID, material);
+		glUniform3fv(positionID, 1, &position[0]);
+		glUniform3fv(scaleID, 1, &scale[0]);
 		mesh.draw();
 	};
 
 	auto drawObject = [&](const Object &object, glm::mat4 vp) {
 		glm::mat4 model = glm::translate(glm::mat4(1.0f), object.position);
 		model = glm::scale(model, object.scale);
-		drawMesh(box, model, vp, object.material);
+		drawMesh(*object.mesh, model, vp, object.material, object.position, object.scale);
 	};
 
 	std::vector<Object> scene = {
-		{ WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
+		{ &box, SNOW, glm::vec3(0.0f, -1.0f, 0.0f), glm::vec3(300.0f, 1.0f, 300.0f) },
+		{ &box, WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
+		{ &roof, ROOF, glm::vec3(0.0f, 3.25f, 0.0f), glm::vec3(2.45f, 0.85f, 2.05f) },
+		{ &tree, TREE, glm::vec3(1.0f, 0.0f, 4.5f), glm::vec3(1.3f, 4.5f, 1.3f) },
+		{ &tree, TREE, glm::vec3(-3.0f, 0.0f, -4.0f), glm::vec3(1.1f, 3.5f, 1.1f) },
 	};
-
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 	projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
@@ -173,7 +184,7 @@ int main(void) {
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		drawMesh(ground, glm::mat4(1.0f), vp, SNOW);
+		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
 		for (const Object &object : scene) {
 			drawObject(object, vp);
 		}
