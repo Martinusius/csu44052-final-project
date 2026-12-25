@@ -51,7 +51,7 @@ glm::vec3 moonDirection = glm::normalize(glm::vec3(0.55f, 0.5f, -0.55f));
 static bool playAnimation = true;
 static float playbackSpeed = 1.0f;
 
-// #include "bot.h"
+// #include "animatedmodel.h"
 static float viewAzimuth = 0;
 static float viewPolar = (float)M_PI / 4.0f;
 static float viewDistance = 8;
@@ -136,13 +136,13 @@ int main(void) {
 		mesh.draw();
 	};
 
-	auto drawShape = [&](const Shape &shape, glm::mat4 vp) {
-		glm::mat4 model = glm::translate(glm::mat4(1.0f), shape.center);
-		model = glm::scale(model, shape.half);
-		drawMesh(box, model, vp, shape.material);
+	auto drawObject = [&](const Object &object, glm::mat4 vp) {
+		glm::mat4 model = glm::translate(glm::mat4(1.0f), object.position);
+		model = glm::scale(model, object.scale);
+		drawMesh(box, model, vp, object.material);
 	};
 
-	std::vector<Shape> scene = {
+	std::vector<Object> scene = {
 		{ WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
 	};
 
@@ -174,8 +174,8 @@ int main(void) {
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 		drawMesh(ground, glm::mat4(1.0f), vp, SNOW);
-		for (const Shape &shape : scene) {
-			drawShape(shape, vp);
+		for (const Object &object : scene) {
+			drawObject(object, vp);
 		}
 
 		// FPS tracking

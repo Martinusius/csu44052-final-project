@@ -8,10 +8,10 @@ enum Material {
 	WALL
 };
 
-struct Shape {
+struct Object {
 	Material material;
-	glm::vec3 center;
-	glm::vec3 half;
+	glm::vec3 position;
+	glm::vec3 scale;
 };
 
 #endif

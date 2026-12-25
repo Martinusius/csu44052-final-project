@@ -1,5 +1,5 @@
-#ifndef _MESHES_H_
-#define _MESHES_H_
+#ifndef _MESH_H_
+#define _MESH_H_
 
 #include <vector>
 #include <utility>
@@ -18,7 +18,7 @@ struct Mesh {
 	GLuint vbo;
 	GLsizei count;
 
-	void build(const std::vector<glm::vec3> &vertices, glm::vec3 inside) {
+	void build(const std::vector<glm::vec3> &vertices, glm::vec3 insidePoint) {
 		std::vector<glm::vec3> interleaved;
 		interleaved.reserve(vertices.size() * 2);
 
@@ -27,7 +27,7 @@ struct Mesh {
 			glm::vec3 b = vertices[i + 1];
 			glm::vec3 c = vertices[i + 2];
 			glm::vec3 normal = glm::normalize(glm::cross(b - a, c - a));
-			if (glm::dot(normal, a - inside) < 0.0f) {
+			if (glm::dot(normal, a - insidePoint) < 0.0f) {
 				std::swap(b, c);
 				normal = -normal;
 			}
@@ -80,27 +80,27 @@ struct Mesh {
 	}
 
 	static Mesh roof() {
-		glm::vec3 a(-1, -1, -1);
-		glm::vec3 b(1, -1, -1);
-		glm::vec3 c(1, -1, 1);
-		glm::vec3 d(-1, -1, 1);
+		glm::vec3 backLeft(-1, -1, -1);
+		glm::vec3 backRight(1, -1, -1);
+		glm::vec3 frontRight(1, -1, 1);
+		glm::vec3 frontLeft(-1, -1, 1);
 		glm::vec3 topLeft(-1, 1, 0);
 		glm::vec3 topRight(1, 1, 0);
 
 		std::vector<glm::vec3> triangles = {
-			a, d, topLeft,
-			b, c, topRight
+			backLeft, frontLeft, topLeft,
+			backRight, frontRight, topRight
 		};
-		addQuad(triangles, a, b, topRight, topLeft);
-		addQuad(triangles, d, c, topRight, topLeft);
-		addQuad(triangles, a, b, c, d);
+		addQuad(triangles, backLeft, backRight, topRight, topLeft);
+		addQuad(triangles, frontLeft, frontRight, topRight, topLeft);
+		addQuad(triangles, backLeft, backRight, frontRight, frontLeft);
 
 		Mesh mesh;
 		mesh.build(triangles, glm::vec3(0.0f, -0.5f, 0.0f));
 		return mesh;
 	}
 
-	static Mesh cone() {
+	static Mesh tree() {
 		const int layers = 4;
 		const int segments = 12;
 		const float twoPi = glm::two_pi<float>();
@@ -116,11 +116,11 @@ struct Mesh {
 				float angle0 = i * twoPi / segments;
 				float angle1 = (i + 1) * twoPi / segments;
 
-				glm::vec3 p0(bottomRadius * std::cos(angle0), bottomY, bottomRadius * std::sin(angle0));
-				glm::vec3 p1(bottomRadius * std::cos(angle1), bottomY, bottomRadius * std::sin(angle1));
-				glm::vec3 p2(topRadius * std::cos(angle1), topY, topRadius * std::sin(angle1));
-				glm::vec3 p3(topRadius * std::cos(angle0), topY, topRadius * std::sin(angle0));
-				addQuad(triangles, p0, p1, p2, p3);
+				glm::vec3 bottom0(bottomRadius * std::cos(angle0), bottomY, bottomRadius * std::sin(angle0));
+				glm::vec3 bottom1(bottomRadius * std::cos(angle1), bottomY, bottomRadius * std::sin(angle1));
+				glm::vec3 top1(topRadius * std::cos(angle1), topY, topRadius * std::sin(angle1));
+				glm::vec3 top0(topRadius * std::cos(angle0), topY, topRadius * std::sin(angle0));
+				addQuad(triangles, bottom0, bottom1, top1, top0);
 			}
 		}
 

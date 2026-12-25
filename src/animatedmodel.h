@@ -1,9 +1,9 @@
-#ifndef _BOT_H_
-#define _BOT_H_
+#ifndef _ANIMATEDMODEL_H_
+#define _ANIMATEDMODEL_H_
 
 #define BUFFER_OFFSET(i) ((char *)NULL + (i))
 
-struct MyBot {
+struct AnimatedModel {
 	// Shader variable IDs
 	GLuint mvpMatrixID;
 	GLuint jointMatricesID;
@@ -372,7 +372,7 @@ struct MyBot {
 		animationObjects = prepareAnimation(model);
 
 		// Create and compile our GLSL program from the shaders
-		programID = LoadShadersFromFile(projectPath("shaders/bot.vert").c_str(), projectPath("shaders/bot.frag").c_str());
+		programID = LoadShadersFromFile(projectPath("shaders/animatedmodel.vert").c_str(), projectPath("shaders/animatedmodel.frag").c_str());
 		if (programID == 0) {
 			std::cerr << "Failed to load shaders." << std::endl;
 		}
