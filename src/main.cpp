@@ -19,6 +19,7 @@
 #include <math.h>
 
 #include "common.h"
+#include "texture.h"
 #include "mesh.h"
 #include "world.h"
 
@@ -130,6 +131,17 @@ int main(void) {
 
 	glUniform3fv(uniform("moonDirection"), 1, &moonDirection[0]);
 	glUniform1i(uniform("depthMap"), 1);
+
+	auto bindTexture = [&](int unit, GLuint texture, const char *sampler) {
+		glActiveTexture(GL_TEXTURE0 + unit);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		glActiveTexture(GL_TEXTURE0);
+
+		glUniform1i(uniform(sampler), unit);
+	};
+
+	bindTexture(2, LoadTextureTileBox(projectPath("assets/textures/snow.jpg").c_str()), "snowTexture");
+	bindTexture(3, LoadTextureTileBox(projectPath("assets/textures/village.jpg").c_str()), "villageTexture");
 
 	box = Mesh::box();
 	roof = Mesh::roof();
