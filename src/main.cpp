@@ -60,6 +60,7 @@ static float viewDistance = 45;
 // Cells drawn around the center
 static int viewRadius = 10;
 static int shadowRadius = 7;
+static float skySize = 100.0f;
 
 static void updateEye() {
 	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
@@ -128,6 +129,7 @@ int main(void) {
 	GLint positionID = uniform("objectPosition");
 	GLint scaleID = uniform("objectScale");
 	GLint lightMvpMatrixID = uniform("lightMVP");
+	GLint cameraPositionID = uniform("cameraPosition");
 
 	glUniform3fv(uniform("moonDirection"), 1, &moonDirection[0]);
 	glUniform1i(uniform("depthMap"), 1);
@@ -234,6 +236,14 @@ int main(void) {
 		glActiveTexture(GL_TEXTURE0);
 
 		glUniformMatrix4fv(lightMvpMatrixID, 1, GL_FALSE, &lightMVP[0][0]);
+		glUniform3fv(cameraPositionID, 1, &eye[0]);
+
+		glDepthMask(GL_FALSE);
+		glDisable(GL_CULL_FACE);
+		drawObject({ &box, SKY, eye, glm::vec3(skySize) }, vp);
+		glEnable(GL_CULL_FACE);
+		glDepthMask(GL_TRUE);
+
 		draw(vp, glm::vec3(0.0f), viewRadius);
 
 		glActiveTexture(GL_TEXTURE1);

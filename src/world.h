@@ -34,7 +34,8 @@ enum Material {
 	WALL,
 	ROOF,
 	TREE,
-	ICE
+	ICE,
+	SKY
 };
 
 enum BlockType {
