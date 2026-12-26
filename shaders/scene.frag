@@ -16,8 +16,10 @@ const int SNOW = 0;
 const int WALL = 1;
 const int ROOF = 2;
 const int TREE = 3;
+const int ICE = 4;
 
 const vec3 moonColor = vec3(0.55, 0.68, 1.0);
+const vec3 iceColor = vec3(0.10, 0.17, 0.26);
 
 vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	vec3 local = p - position;
@@ -30,6 +32,8 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	if (mat == SNOW) {
 		return vec3(0.8, 0.85, 0.9);
 	}
+
+	if (mat == ICE) return iceColor;
 
 	return vec3(0.4, 0.09, 0.07);
 }

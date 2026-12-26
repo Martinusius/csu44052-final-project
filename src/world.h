@@ -3,14 +3,43 @@
 
 #include <glm/glm.hpp>
 #include "mesh.h"
+#include "rng.h"
 
-Mesh box, roof, tree;
+const float CELL_SIZE = 8.0f;
+const float CELLS_PER_BLOCK = 4.0f;
+const int MAX_OBJECTS = 2;
+
+const float VILLAGE_CHANCE = 0.65f;
+const float HOUSE_CHANCE = 0.75f;
+const float POND_CHANCE = 0.1f;
+const float EMPTY_CHANCE = 0.1f;
+const Range CELL_OFFSET = { -1.0f, 1.0f };
+
+const Range HOUSE_HALF_SIZE = { 1.6f, 2.5f };
+const Range WALL_HALF_HEIGHT = { 0.9f, 1.4f };
+const Range ROOF_HEIGHT = { 1.3f, 2.2f };
+const float ROOF_OVERHANG = 0.25f;
+
+const Range POND_RADIUS = { 2.0f, 2.8f };
+const float POND_HEIGHT = 0.04f;
+
+const Range TREE_RADIUS = { 0.9f, 1.4f };
+const Range TREE_HEIGHT = { 3.0f, 5.5f };
+const glm::vec3 TREE_OFFSETS[] = { glm::vec3(-1.4f, 0.0f, 1.2f), glm::vec3(1.4f, 0.0f, -1.3f) };
+
+Mesh box, roof, tree, disc;
 
 enum Material {
 	SNOW,
 	WALL,
 	ROOF,
-	TREE
+	TREE,
+	ICE
+};
+
+enum BlockType {
+	FOREST,
+	VILLAGE
 };
 
 struct Object {
@@ -18,6 +47,102 @@ struct Object {
 	Material material;
 	glm::vec3 position;
 	glm::vec3 scale;
+	bool rotated = false;
 };
+
+struct Cell {
+	int count = 0;
+	Object objects[MAX_OBJECTS];
+
+	void add(const Mesh *mesh, Material material, glm::vec3 position, glm::vec3 scale, bool rotated = false) {
+		objects[count++] = { mesh, material, position, scale, rotated };
+	}
+};
+
+int cellIndex(float x) {
+	return std::floor(x / CELL_SIZE);
+}
+
+int blockIndex(int cell) {
+	return std::floor(cell / CELLS_PER_BLOCK);
+}
+
+BlockType blockType(int blockX, int blockZ) {
+	Rng rng(blockX, blockZ);
+
+	return rng.chance(VILLAGE_CHANCE) ? VILLAGE : FOREST;
+}
+
+void addHouse(Cell &cell, glm::vec3 center, Rng &rng) {
+	float halfWidth = rng.range(HOUSE_HALF_SIZE);
+	float halfDepth = rng.range(HOUSE_HALF_SIZE);
+
+	float wallHalfHeight = rng.range(WALL_HALF_HEIGHT);
+	float wallHeight = wallHalfHeight * 2.0f;
+
+	float roofHeight = rng.range(ROOF_HEIGHT);
+	float roofHalfHeight = roofHeight * 0.5f;
+
+	bool rotated = halfWidth < halfDepth;
+
+	cell.add(&box, WALL,
+			 center + glm::vec3(0.0f, wallHalfHeight, 0.0f),
+			 glm::vec3(halfWidth, wallHalfHeight, halfDepth));
+
+	cell.add(&roof, ROOF,
+			 center + glm::vec3(0.0f, wallHeight + roofHalfHeight, 0.0f),
+			 glm::vec3(halfWidth + ROOF_OVERHANG, roofHalfHeight, halfDepth + ROOF_OVERHANG),
+			 rotated);
+}
+
+void addPond(Cell &cell, glm::vec3 center, Rng &rng) {
+	float radius = rng.range(POND_RADIUS);
+
+	cell.add(&disc, ICE, center + glm::vec3(0.0f, POND_HEIGHT, 0.0f), glm::vec3(radius, 1.0f, radius));
+}
+
+void addTrees(Cell &cell, glm::vec3 center, Rng &rng) {
+	for (glm::vec3 offset : TREE_OFFSETS) {
+		float radius = rng.range(TREE_RADIUS);
+		float height = rng.range(TREE_HEIGHT);
+		glm::vec3 position = center + offset;
+
+		cell.add(&tree, TREE, position, glm::vec3(radius, height, radius));
+	}
+}
+
+Cell cellAt(int cellX, int cellZ) {
+	Cell cell;
+
+	int blockX = blockIndex(cellX);
+	int blockZ = blockIndex(cellZ);
+
+	int localX = cellX - blockX * CELLS_PER_BLOCK;
+	int localZ = cellZ - blockZ * CELLS_PER_BLOCK;
+
+	BlockType type = blockType(blockX, blockZ);
+	bool isVillage = type != FOREST;
+
+	Rng rng(cellX, cellZ);
+	float random = rng.range(0.0f, 1.0f);
+
+	glm::vec3 cellCenter((cellX + 0.5f) * CELL_SIZE, 0.0f, (cellZ + 0.5f) * CELL_SIZE);
+
+	if (localX == CELLS_PER_BLOCK - 1 || localZ == CELLS_PER_BLOCK - 1) {
+		return cell;
+	}
+
+	glm::vec3 center = cellCenter + glm::vec3(rng.range(CELL_OFFSET), 0.0f, rng.range(CELL_OFFSET));
+
+	if (isVillage && random < HOUSE_CHANCE) {
+		addHouse(cell, center, rng);
+	} else if (isVillage && random < HOUSE_CHANCE + POND_CHANCE) {
+		addPond(cell, center, rng);
+	} else if (random < 1.0f - EMPTY_CHANCE) {
+		addTrees(cell, center, rng);
+	}
+
+	return cell;
+}
 
 #endif

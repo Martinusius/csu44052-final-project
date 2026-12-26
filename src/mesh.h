@@ -129,6 +129,28 @@ struct Mesh {
 		return mesh;
 	}
 
+	static Mesh disc() {
+		const int segments = 48;
+		const float twoPi = glm::two_pi<float>();
+
+		std::vector<glm::vec3> triangles;
+
+		for (int i = 0; i < segments; ++i) {
+			float angle0 = i * twoPi / segments;
+			float angle1 = (i + 1) * twoPi / segments;
+
+			glm::vec3 edge0(std::cos(angle0), 0.0f, std::sin(angle0));
+			glm::vec3 edge1(std::cos(angle1), 0.0f, std::sin(angle1));
+
+			triangles.insert(triangles.end(), { glm::vec3(0.0f), edge0, edge1 });
+		}
+
+		Mesh mesh;
+		glm::vec3 insidePoint(0.0f, -1.0f, 0.0f);
+		mesh.build(triangles, insidePoint);
+		return mesh;
+	}
+
 	void buildGround(float centerX, float centerZ, std::function<float(float, float)> terrainHeight) {
 		const int quadsPerSide = 120;
 		const int vertsPerSide = quadsPerSide + 1;

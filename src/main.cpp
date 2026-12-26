@@ -53,8 +53,12 @@ static float playbackSpeed = 1.0f;
 
 // #include "animatedmodel.h"
 static float viewAzimuth = 0;
-static float viewPolar = (float)M_PI / 4.0f;
-static float viewDistance = 8;
+static float viewPolar = glm::radians(55.0f);
+static float viewDistance = 45;
+
+// Cells drawn around the center
+static int viewRadius = 10;
+static int shadowRadius = 7;
 
 static void updateEye() {
 	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
@@ -130,6 +134,7 @@ int main(void) {
 	box = Mesh::box();
 	roof = Mesh::roof();
 	tree = Mesh::tree();
+	disc = Mesh::disc();
 
 	Mesh ground;
 	ground.buildGround(0.0f, 0.0f, [](float x, float z) { return 0.0f; });
@@ -147,15 +152,32 @@ int main(void) {
 	auto drawObject = [&](const Object &object, glm::mat4 vp) {
 		glm::mat4 model = glm::translate(glm::mat4(1.0f), object.position);
 		model = glm::scale(model, object.scale);
+		if (object.rotated) {
+			model = glm::rotate(model, glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+		}
 		drawMesh(*object.mesh, model, vp, object.material, object.position, object.scale);
 	};
 
-	std::vector<Object> scene = {
-		{ &box, WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
-		{ &roof, ROOF, glm::vec3(0.0f, 3.25f, 0.0f), glm::vec3(2.45f, 0.85f, 2.05f) },
-		{ &tree, TREE, glm::vec3(1.0f, 0.0f, 4.5f), glm::vec3(1.3f, 4.5f, 1.3f) },
-		{ &tree, TREE, glm::vec3(-3.0f, 0.0f, -4.0f), glm::vec3(1.1f, 3.5f, 1.1f) },
+	auto drawCells = [&](glm::mat4 vp, glm::vec3 around, int radius) {
+		int centerCellX = cellIndex(around.x);
+		int centerCellZ = cellIndex(around.z);
+
+		for (int cellX = centerCellX - radius; cellX <= centerCellX + radius; ++cellX) {
+			for (int cellZ = centerCellZ - radius; cellZ <= centerCellZ + radius; ++cellZ) {
+				Cell cell = cellAt(cellX, cellZ);
+
+				for (int i = 0; i < cell.count; ++i) {
+					drawObject(cell.objects[i], vp);
+				}
+			}
+		}
 	};
+
+	auto draw = [&](glm::mat4 vp, glm::vec3 around, int radius) {
+		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
+		drawCells(vp, around, radius);
+	};
+
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 	projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
@@ -189,9 +211,7 @@ int main(void) {
 		glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
 		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
 		glClear(GL_DEPTH_BUFFER_BIT);
-		for (const Object &object : scene) {
-			drawObject(object, lightMVP);
-		}
+		drawCells(lightMVP, lightTarget, shadowRadius);
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, windowWidth, windowHeight);
 
@@ -202,10 +222,7 @@ int main(void) {
 		glActiveTexture(GL_TEXTURE0);
 
 		glUniformMatrix4fv(lightMvpMatrixID, 1, GL_FALSE, &lightMVP[0][0]);
-		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
-		for (const Object &object : scene) {
-			drawObject(object, vp);
-		}
+		draw(vp, glm::vec3(0.0f), viewRadius);
 
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
