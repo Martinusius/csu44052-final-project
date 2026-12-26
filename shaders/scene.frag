@@ -2,13 +2,15 @@
 
 in vec3 worldPosition;
 in vec3 worldNormal;
+in vec4 lightPovCoords;
 
 out vec3 finalColor;
 
 uniform int material;
 uniform vec3 moonDirection;
-uniform vec3 position;
-uniform vec3 scale;
+uniform vec3 objectPosition;
+uniform vec3 objectScale;
+uniform sampler2D depthMap;
 
 const int SNOW = 0;
 const int WALL = 1;
@@ -32,10 +34,10 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	return vec3(0.4, 0.09, 0.07);
 }
 
-vec3 shade(vec3 albedo, vec3 n) {
+vec3 shade(vec3 albedo, vec3 n, float shadow) {
 	float NdotL = max(dot(n, moonDirection), 0.0);
 	vec3 ambient = mix(moonColor * 0.2, vec3(0.09, 0.15, 0.36), 0.5 + 0.5 * n.y);
-	vec3 light = moonColor * 0.8 * NdotL + ambient;
+	vec3 light = moonColor * 0.8 * NdotL * shadow + ambient;
 
 	return albedo * light;
 }
@@ -46,8 +48,18 @@ vec3 toneMap(vec3 color) {
 
 void main() {
 	vec3 n = normalize(worldNormal);
+	float NdotL = max(dot(n, moonDirection), 0.0);
 
-	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, position, scale), n);
+	vec3 lightCoords = lightPovCoords.xyz / lightPovCoords.w;
+	float shadow = 1.0;
+	if (NdotL > 0.0 && abs(lightCoords.x) <= 1.0 && abs(lightCoords.y) <= 1.0 && abs(lightCoords.z) <= 1.0) {
+		float depth = lightCoords.z * 0.5 + 0.5;
+		vec2 depthUV = lightCoords.xy * 0.5 + 0.5;
+		float existingDepth = texture(depthMap, depthUV).r;
+		shadow = (depth >= existingDepth + 1e-3) ? 0.2 : 1.0;
+	}
+
+	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, objectPosition, objectScale), n, shadow);
 
 	finalColor = toneMap(color);
 }

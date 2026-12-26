@@ -38,12 +38,12 @@ static float zFar = 300.0f;
 
 // Shadow mapping
 static glm::vec3 lightUp(0, 0, 1);
-static int shadowMapWidth = 0;
-static int shadowMapHeight = 0;
+static int shadowMapWidth = 2048;
+static int shadowMapHeight = 2048;
 
-static float depthFoV = 90.f;
-static float depthNear = 50.f;
-static float depthFar = 1200.f;
+static float depthSize = 50.f;
+static float depthNear = 1.f;
+static float depthFar = 200.f;
 
 glm::vec3 moonDirection = glm::normalize(glm::vec3(0.55f, 0.5f, -0.55f));
 
@@ -94,8 +94,6 @@ int main(void) {
 		return -1;
 	}
 
-	glfwGetFramebufferSize(window, &shadowMapWidth, &shadowMapHeight);
-
 	GLuint framebufferID;
 	glGenFramebuffers(1, &framebufferID);
 	glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
@@ -122,10 +120,12 @@ int main(void) {
 	GLint mvpID = uniform("MVP");
 	GLint modelID = uniform("modelMatrix");
 	GLint materialID = uniform("material");
-	GLint positionID = uniform("position");
-	GLint scaleID = uniform("scale");
+	GLint positionID = uniform("objectPosition");
+	GLint scaleID = uniform("objectScale");
+	GLint lightMvpMatrixID = uniform("lightMVP");
 
 	glUniform3fv(uniform("moonDirection"), 1, &moonDirection[0]);
+	glUniform1i(uniform("depthMap"), 1);
 
 	box = Mesh::box();
 	roof = Mesh::roof();
@@ -151,7 +151,6 @@ int main(void) {
 	};
 
 	std::vector<Object> scene = {
-		{ &box, SNOW, glm::vec3(0.0f, -1.0f, 0.0f), glm::vec3(300.0f, 1.0f, 300.0f) },
 		{ &box, WALL, glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(2.2f, 1.2f, 1.8f) },
 		{ &roof, ROOF, glm::vec3(0.0f, 3.25f, 0.0f), glm::vec3(2.45f, 0.85f, 2.05f) },
 		{ &tree, TREE, glm::vec3(1.0f, 0.0f, 4.5f), glm::vec3(1.3f, 4.5f, 1.3f) },
@@ -182,12 +181,35 @@ int main(void) {
 		glm::vec3 target = lookat;
 		glm::mat4 vp = projectionMatrix * glm::lookAt(eye, target, up);
 
+		glm::vec3 lightTarget(0.0f, 0.0f, 0.0f);
+		glm::mat4 lightViewMatrix = glm::lookAt(lightTarget + moonDirection * 100.0f, lightTarget, lightUp);
+		glm::mat4 lightProjectionMatrix = glm::ortho(-depthSize, depthSize, -depthSize, depthSize, depthNear, depthFar);
+		glm::mat4 lightMVP = lightProjectionMatrix * lightViewMatrix;
+
+		glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
+		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
+		glClear(GL_DEPTH_BUFFER_BIT);
+		for (const Object &object : scene) {
+			drawObject(object, lightMVP);
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		glViewport(0, 0, windowWidth, windowHeight);
+
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, depthMapTexture);
+		glActiveTexture(GL_TEXTURE0);
+
+		glUniformMatrix4fv(lightMvpMatrixID, 1, GL_FALSE, &lightMVP[0][0]);
 		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
 		for (const Object &object : scene) {
 			drawObject(object, vp);
 		}
+
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, 0);
+		glActiveTexture(GL_TEXTURE0);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average

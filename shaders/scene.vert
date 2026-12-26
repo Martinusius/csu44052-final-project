@@ -5,12 +5,15 @@ layout(location = 1) in vec3 vertexNormal;
 
 out vec3 worldPosition;
 out vec3 worldNormal;
+out vec4 lightPovCoords;
 
 uniform mat4 MVP;
 uniform mat4 modelMatrix;
+uniform mat4 lightMVP;
 
 void main() {
 	gl_Position = MVP * vec4(vertexPosition, 1.0);
 	worldPosition = (modelMatrix * vec4(vertexPosition, 1.0)).xyz;
 	worldNormal = transpose(inverse(mat3(modelMatrix))) * vertexNormal;
+	lightPovCoords = lightMVP * vec4(worldPosition, 1.0);
 }
