@@ -22,6 +22,7 @@
 #include "texture.h"
 #include "mesh.h"
 #include "world.h"
+#include "player.h"
 
 static GLFWwindow *window;
 static int windowWidth = 1280;
@@ -56,11 +57,15 @@ static float playbackSpeed = 1.0f;
 static float viewAzimuth = 0;
 static float viewPolar = glm::radians(55.0f);
 static float viewDistance = 45;
+static bool orbitCamera = false;
 
 // Cells drawn around the center
 static int viewRadius = 10;
 static int shadowRadius = 7;
 static float skySize = 100.0f;
+
+static glm::vec3 playerSize(0.3f, 0.1f, 0.5f);
+static float maxDeltaTime = 0.05f;
 
 static void updateEye() {
 	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
@@ -192,6 +197,9 @@ int main(void) {
 		drawCells(vp, around, radius);
 	};
 
+	Player player;
+	auto isKeyDown = [](int key) { return glfwGetKey(window, key) == GLFW_PRESS ? 1.0f : 0.0f; };
+
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 	projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
@@ -212,12 +220,21 @@ int main(void) {
 			time += deltaTime * playbackSpeed;
 		}
 
+		if (playAnimation && !orbitCamera) {
+			float turn = isKeyDown(GLFW_KEY_RIGHT) - isKeyDown(GLFW_KEY_LEFT);
+			float climb = isKeyDown(GLFW_KEY_UP) - isKeyDown(GLFW_KEY_DOWN);
+			float accelerate = isKeyDown(GLFW_KEY_W) - isKeyDown(GLFW_KEY_S);
+			player.update(std::min(deltaTime, maxDeltaTime), turn, climb, accelerate);
+		}
+		glm::mat4 playerModel = glm::scale(player.modelMatrix(), playerSize);
+
+		lookat = player.position + player.forward();
 		updateEye();
-		glm::vec3 eye = eye_center;
+		glm::vec3 eye = orbitCamera ? eye_center : player.cameraPosition();
 		glm::vec3 target = lookat;
 		glm::mat4 vp = projectionMatrix * glm::lookAt(eye, target, up);
 
-		glm::vec3 lightTarget(0.0f, 0.0f, 0.0f);
+		glm::vec3 lightTarget = glm::floor(player.position / CELL_SIZE) * CELL_SIZE;
 		glm::mat4 lightViewMatrix = glm::lookAt(lightTarget + moonDirection * 100.0f, lightTarget, lightUp);
 		glm::mat4 lightProjectionMatrix = glm::ortho(-depthSize, depthSize, -depthSize, depthSize, depthNear, depthFar);
 		glm::mat4 lightMVP = lightProjectionMatrix * lightViewMatrix;
@@ -226,6 +243,7 @@ int main(void) {
 		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
 		glClear(GL_DEPTH_BUFFER_BIT);
 		drawCells(lightMVP, lightTarget, shadowRadius);
+		drawMesh(box, playerModel, lightMVP, ROOF, player.position, playerSize);
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, windowWidth, windowHeight);
 
@@ -245,6 +263,7 @@ int main(void) {
 		glDepthMask(GL_TRUE);
 
 		draw(vp, glm::vec3(0.0f), viewRadius);
+		drawMesh(box, playerModel, vp, ROOF, player.position, playerSize);
 
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
@@ -304,6 +323,10 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 
 	if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
 		playAnimation = !playAnimation;
+	}
+
+	if (key == GLFW_KEY_F && action == GLFW_PRESS) {
+		orbitCamera = !orbitCamera;
 	}
 
 	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
