@@ -37,6 +37,7 @@ const float windowHalfHeight = 0.3;
 const float starGrid = 300.0;
 const float starChance = 0.003;
 const float moonEdge = 0.9993;
+const float fogDistance = 110.0;
 
 vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	vec3 local = p - position;
@@ -90,6 +91,11 @@ vec3 shade(vec3 albedo, vec3 n, float shadow) {
 	return albedo * light;
 }
 
+vec3 addFog(vec3 color, vec3 toSurface) {
+	float fog = smoothstep(0.0, fogDistance, length(toSurface));
+	return mix(color, skyGradient(normalize(toSurface)), fog);
+}
+
 vec3 toneMap(vec3 color) {
 	return pow(color / (1.0 + color), vec3(1.0 / 2.2));
 }
@@ -115,5 +121,5 @@ void main() {
 	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, objectPosition, objectScale), n, shadow);
 	if (material == WALL && isWindow(worldPosition, objectPosition, objectScale)) color = windowColor;
 
-	finalColor = toneMap(color);
+	finalColor = toneMap(addFog(color, worldPosition - cameraPosition));
 }

@@ -61,6 +61,7 @@ static bool orbitCamera = false;
 
 // Cells drawn around the center
 static int viewRadius = 10;
+static float viewCenterDistance = 64.0f;
 static int shadowRadius = 7;
 static float skySize = 100.0f;
 
@@ -193,7 +194,8 @@ int main(void) {
 	};
 
 	auto draw = [&](glm::mat4 vp, glm::vec3 around, int radius) {
-		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
+		glm::mat4 groundModel = glm::translate(glm::mat4(1.0f), glm::vec3(around.x, 0.0f, around.z));
+		drawMesh(ground, groundModel, vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
 		drawCells(vp, around, radius);
 	};
 
@@ -262,7 +264,8 @@ int main(void) {
 		glEnable(GL_CULL_FACE);
 		glDepthMask(GL_TRUE);
 
-		draw(vp, glm::vec3(0.0f), viewRadius);
+		glm::vec3 viewCenter = eye + glm::normalize(target - eye) * viewCenterDistance;
+		draw(vp, viewCenter, viewRadius);
 		drawMesh(box, playerModel, vp, ROOF, player.position, playerSize);
 
 		glActiveTexture(GL_TEXTURE1);
