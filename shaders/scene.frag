@@ -96,13 +96,9 @@ vec3 addFog(vec3 color, vec3 toSurface) {
 	return mix(color, skyGradient(normalize(toSurface)), fog);
 }
 
-vec3 toneMap(vec3 color) {
-	return pow(color / (1.0 + color), vec3(1.0 / 2.2));
-}
-
 void main() {
 	if (material == SKY) {
-		finalColor = toneMap(skyColor(normalize(worldPosition - cameraPosition)));
+		finalColor = skyColor(normalize(worldPosition - cameraPosition));
 		return;
 	}
 
@@ -121,5 +117,5 @@ void main() {
 	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, objectPosition, objectScale), n, shadow);
 	if (material == WALL && isWindow(worldPosition, objectPosition, objectScale)) color = windowColor;
 
-	finalColor = toneMap(addFog(color, worldPosition - cameraPosition));
+	finalColor = addFog(color, worldPosition - cameraPosition);
 }

@@ -27,11 +27,5 @@ void main() {
 		shadow = (depth >= existingDepth + 1e-3) ? 0.2 : 1.0;
 	}
 
-	vec3 v = texture(textureSampler, uv).rgb * (moonColor * NdotL * shadow + ambientColor);
-
-	// Tone mapping
-	v = v / (1.0 + v);
-
-	// Gamma correction
-	finalColor = pow(v, vec3(1.0 / 2.2));
+	finalColor = texture(textureSampler, uv).rgb * (moonColor * NdotL * shadow + ambientColor);
 }

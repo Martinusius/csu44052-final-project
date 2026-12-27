@@ -23,6 +23,7 @@
 #include "mesh.h"
 #include "world.h"
 #include "player.h"
+#include "framebuffer.h"
 
 static GLFWwindow *window;
 static int windowWidth = 1280;
@@ -157,6 +158,14 @@ int main(void) {
 	bindTexture(2, LoadTextureTileBox(projectPath("assets/textures/snow.jpg").c_str()), "snowTexture");
 	bindTexture(3, LoadTextureTileBox(projectPath("assets/textures/village.jpg").c_str()), "villageTexture");
 
+	GLuint sceneFBO = makeFramebuffer(makeTexture(4, GL_RGBA16F, GL_RGBA, windowWidth, windowHeight, GL_LINEAR));
+	GLuint sceneDepth = makeTexture(5, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, windowWidth, windowHeight, GL_LINEAR);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+
+	GLuint postprocessID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/postprocess.frag").c_str());
+	glUseProgram(postprocessID);
+	glUniform1i(glGetUniformLocation(postprocessID, "sceneTexture"), 4);
+
 	box = Mesh::box();
 	roof = Mesh::roof();
 	tree = Mesh::tree();
@@ -273,7 +282,7 @@ int main(void) {
 		drawCells(lightMVP, lightTarget, shadowRadius);
 		owl.render(lightMVP, lightMVP, player.modelMatrix());
 		drawReindeer(lightMVP);
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, sceneFBO);
 		glViewport(0, 0, windowWidth, windowHeight);
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -306,6 +315,11 @@ int main(void) {
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
 		glActiveTexture(GL_TEXTURE0);
+
+		glDisable(GL_DEPTH_TEST);
+		glUseProgram(postprocessID);
+		drawFullscreen(0, windowWidth, windowHeight);
+		glEnable(GL_DEPTH_TEST);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
