@@ -71,6 +71,10 @@ static const int FLAP_ANIMATION = 0;
 static const int GLIDE_ANIMATION = 1;
 static float maxGlidePitch = -0.1f;
 
+static int reindeerRadius = 6;
+static float reindeerSpeed = 1.25f;
+static float reindeerPondDistance = 0.9f;
+
 static void updateEye() {
 	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
 	eye_center.y = lookat.y + viewDistance * std::cos(viewPolar);
@@ -180,7 +184,7 @@ int main(void) {
 		drawMesh(*object.mesh, model, vp, object.material, object.position, object.scale);
 	};
 
-	auto drawCells = [&](glm::mat4 vp, glm::vec3 around, int radius) {
+	auto forEachObject = [&](glm::vec3 around, int radius, auto action) {
 		int centerCellX = cellIndex(around.x);
 		int centerCellZ = cellIndex(around.z);
 
@@ -189,14 +193,21 @@ int main(void) {
 				Cell cell = cellAt(cellX, cellZ);
 
 				for (int i = 0; i < cell.count; ++i) {
-					drawObject(cell.objects[i], vp);
+					action(cell.objects[i]);
 				}
 			}
 		}
 	};
 
+	auto drawCells = [&](glm::mat4 vp, glm::vec3 around, int radius) {
+		forEachObject(around, radius, [&](const Object &object) { drawObject(object, vp); });
+	};
+
 	AnimatedModel owl;
 	owl.initialize("assets/models/owl/owl.gltf", "assets/models/owl/owl.jpg");
+
+	AnimatedModel reindeer;
+	reindeer.initialize("assets/models/reindeer/reindeer.gltf", "assets/models/reindeer/reindeer.jpg");
 
 	Player player;
 	auto isKeyDown = [](int key) { return glfwGetKey(window, key) == GLFW_PRESS ? 1.0f : 0.0f; };
@@ -228,6 +239,7 @@ int main(void) {
 			player.update(std::min(deltaTime, maxDeltaTime), turn, climb, accelerate);
 		}
 		owl.update(time, player.pitch < maxGlidePitch ? GLIDE_ANIMATION : FLAP_ANIMATION);
+		reindeer.update(time, 0);
 
 		lookat = player.position + player.forward();
 		updateEye();
@@ -240,12 +252,27 @@ int main(void) {
 		glm::mat4 lightProjectionMatrix = glm::ortho(-depthSize, depthSize, -depthSize, depthSize, depthNear, depthFar);
 		glm::mat4 lightMVP = lightProjectionMatrix * lightViewMatrix;
 
+		auto drawReindeer = [&](glm::mat4 vp) {
+			forEachObject(player.position, reindeerRadius, [&](const Object &object) {
+				if (object.material == ICE) {
+					float walkRadius = object.scale.x + reindeerPondDistance;
+					float angle = time * reindeerSpeed / walkRadius;
+
+					glm::mat4 model = glm::translate(glm::mat4(1.0f), object.position);
+					model = glm::rotate(model, -angle, glm::vec3(0.0f, 1.0f, 0.0f));
+					model = glm::translate(model, glm::vec3(walkRadius, 0.0f, 0.0f));
+					reindeer.render(vp, lightMVP, model);
+				}
+			});
+		};
+
 		glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
 		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
 		glClear(GL_DEPTH_BUFFER_BIT);
 		glUseProgram(programID);
 		drawCells(lightMVP, lightTarget, shadowRadius);
 		owl.render(lightMVP, lightMVP, player.modelMatrix());
+		drawReindeer(lightMVP);
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, windowWidth, windowHeight);
 
@@ -274,6 +301,7 @@ int main(void) {
 		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
 		drawCells(vp, viewCenter, viewRadius);
 		owl.render(vp, lightMVP, player.modelMatrix());
+		drawReindeer(vp);
 
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
