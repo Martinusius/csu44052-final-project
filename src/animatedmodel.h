@@ -7,8 +7,8 @@ struct AnimatedModel {
 	// Shader variable IDs
 	GLuint mvpMatrixID;
 	GLuint jointMatricesID;
-	GLuint lightPositionID;
-	GLuint lightIntensityID;
+	GLuint moonDirectionID;
+	GLuint textureID;
 	GLuint lightMvpMatrixID;
 	GLuint modelMatrixID;
 	GLuint depthMapID;
@@ -314,14 +314,14 @@ struct AnimatedModel {
 		}
 	}
 
-	void update(float time) {
+	void update(float time, int animationIndex) {
 
 		// -------------------------------------------------
 		// TODO: your code here
 		// -------------------------------------------------
 		if (model.animations.size() > 0) {
-			const tinygltf::Animation &animation = model.animations[0];
-			const AnimationObject &animationObject = animationObjects[0];
+			const tinygltf::Animation &animation = model.animations[animationIndex];
+			const AnimationObject &animationObject = animationObjects[animationIndex];
 
 			const tinygltf::Skin &skin = model.skins[0];
 			std::vector<glm::mat4> nodeTransforms(skin.joints.size());
@@ -356,9 +356,9 @@ struct AnimatedModel {
 		return res;
 	}
 
-	void initialize() {
+	void initialize(const std::string &gltfFile, const std::string &textureFile) {
 		// Modify your path if needed
-		if (!loadModel(model, projectPath("assets/models/bot/bot.gltf").c_str())) {
+		if (!loadModel(model, projectPath(gltfFile).c_str())) {
 			return;
 		}
 
@@ -379,8 +379,8 @@ struct AnimatedModel {
 
 		// Get a handle for GLSL variables
 		mvpMatrixID = glGetUniformLocation(programID, "MVP");
-		lightPositionID = glGetUniformLocation(programID, "lightPosition");
-		lightIntensityID = glGetUniformLocation(programID, "lightIntensity");
+		moonDirectionID = glGetUniformLocation(programID, "moonDirection");
+		textureID = LoadTextureTileBox(projectPath(textureFile).c_str());
 		jointMatricesID = glGetUniformLocation(programID, "jointMatrices");
 
 		lightMvpMatrixID = glGetUniformLocation(programID, "lightMVP");
@@ -556,8 +556,8 @@ struct AnimatedModel {
 		// -----------------------------------------------------------------
 
 		// Set light data
-		glUniform3fv(lightPositionID, 1, &lightPosition[0]);
-		glUniform3fv(lightIntensityID, 1, &lightIntensity[0]);
+		glUniform3fv(moonDirectionID, 1, &moonDirection[0]);
+		glBindTexture(GL_TEXTURE_2D, textureID);
 
 		// Draw the GLTF model
 		drawModel(primitiveObjects, model);

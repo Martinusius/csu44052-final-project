@@ -11,11 +11,12 @@ layout(location = 4) in vec4 skinWeights;
 out vec3 worldPosition;
 out vec3 worldNormal;
 out vec4 lightPovCoords;
+out vec2 uv;
 
 uniform mat4 MVP;
 uniform mat4 lightMVP;
 uniform mat4 modelMatrix;
-uniform mat4 jointMatrices[25];
+uniform mat4 jointMatrices[32];
 
 void main() {
 	// Transform vertex
@@ -34,4 +35,5 @@ void main() {
 	// World-space geometry
 	worldPosition = (modelMatrix * position).xyz;
 	worldNormal = normalize(mat3(modelMatrix) * normal);
+	uv = vertexUV;
 }

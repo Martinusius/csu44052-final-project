@@ -53,7 +53,7 @@ glm::vec3 moonDirection = glm::normalize(glm::vec3(0.55f, 0.5f, -0.55f));
 static bool playAnimation = true;
 static float playbackSpeed = 1.0f;
 
-// #include "animatedmodel.h"
+#include "animatedmodel.h"
 static float viewAzimuth = 0;
 static float viewPolar = glm::radians(55.0f);
 static float viewDistance = 45;
@@ -65,8 +65,11 @@ static float viewCenterDistance = 64.0f;
 static int shadowRadius = 7;
 static float skySize = 100.0f;
 
-static glm::vec3 playerSize(0.3f, 0.1f, 0.5f);
 static float maxDeltaTime = 0.05f;
+
+static const int FLAP_ANIMATION = 0;
+static const int GLIDE_ANIMATION = 1;
+static float maxGlidePitch = -0.1f;
 
 static void updateEye() {
 	eye_center.x = lookat.x + viewDistance * std::sin(viewPolar) * std::cos(viewAzimuth);
@@ -124,7 +127,6 @@ int main(void) {
 	glClearColor(0.2f, 0.2f, 0.25f, 0.0f);
 
 	glEnable(GL_DEPTH_TEST);
-	glEnable(GL_CULL_FACE);
 
 	GLuint programID = LoadShadersFromFile(projectPath("shaders/scene.vert").c_str(), projectPath("shaders/scene.frag").c_str());
 	glUseProgram(programID);
@@ -193,6 +195,9 @@ int main(void) {
 		}
 	};
 
+	AnimatedModel owl;
+	owl.initialize("assets/models/owl/owl.gltf", "assets/models/owl/owl.jpg");
+
 	Player player;
 	auto isKeyDown = [](int key) { return glfwGetKey(window, key) == GLFW_PRESS ? 1.0f : 0.0f; };
 
@@ -222,7 +227,7 @@ int main(void) {
 			float accelerate = isKeyDown(GLFW_KEY_W) - isKeyDown(GLFW_KEY_S);
 			player.update(std::min(deltaTime, maxDeltaTime), turn, climb, accelerate);
 		}
-		glm::mat4 playerModel = glm::scale(player.modelMatrix(), playerSize);
+		owl.update(time, player.pitch < maxGlidePitch ? GLIDE_ANIMATION : FLAP_ANIMATION);
 
 		lookat = player.position + player.forward();
 		updateEye();
@@ -238,8 +243,9 @@ int main(void) {
 		glBindFramebuffer(GL_FRAMEBUFFER, framebufferID);
 		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
 		glClear(GL_DEPTH_BUFFER_BIT);
+		glUseProgram(programID);
 		drawCells(lightMVP, lightTarget, shadowRadius);
-		drawMesh(box, playerModel, lightMVP, ROOF, player.position, playerSize);
+		owl.render(lightMVP, lightMVP, player.modelMatrix());
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, windowWidth, windowHeight);
 
@@ -249,13 +255,12 @@ int main(void) {
 		glBindTexture(GL_TEXTURE_2D, depthMapTexture);
 		glActiveTexture(GL_TEXTURE0);
 
+		glUseProgram(programID);
 		glUniformMatrix4fv(lightMvpMatrixID, 1, GL_FALSE, &lightMVP[0][0]);
 		glUniform3fv(cameraPositionID, 1, &eye[0]);
 
 		glDepthMask(GL_FALSE);
-		glDisable(GL_CULL_FACE);
 		drawObject({ &box, SKY, eye, glm::vec3(skySize) }, vp);
-		glEnable(GL_CULL_FACE);
 		glDepthMask(GL_TRUE);
 
 		glm::vec3 viewCenter = eye + glm::normalize(target - eye) * viewCenterDistance;
@@ -268,7 +273,7 @@ int main(void) {
 
 		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
 		drawCells(vp, viewCenter, viewRadius);
-		drawMesh(box, playerModel, vp, ROOF, player.position, playerSize);
+		owl.render(vp, lightMVP, player.modelMatrix());
 
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
