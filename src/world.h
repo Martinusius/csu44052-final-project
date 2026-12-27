@@ -7,6 +7,8 @@
 
 const float CELL_SIZE = 8.0f;
 const float CELLS_PER_BLOCK = 4.0f;
+const float BLOCK_SIZE = CELL_SIZE * CELLS_PER_BLOCK;
+const float HILL_HEIGHT = 4.0f;
 const int MAX_OBJECTS = 2;
 
 const float VILLAGE_CHANCE = 0.65f;
@@ -25,6 +27,7 @@ const float POND_HEIGHT = 0.04f;
 
 const Range TREE_RADIUS = { 0.9f, 1.4f };
 const Range TREE_HEIGHT = { 3.0f, 5.5f };
+const float TREE_DEPTH_IN_SNOW = 0.3f;
 const glm::vec3 TREE_OFFSETS[] = { glm::vec3(-1.4f, 0.0f, 1.2f), glm::vec3(1.4f, 0.0f, -1.3f) };
 
 Mesh box, roof, tree, disc;
@@ -74,6 +77,18 @@ BlockType blockType(int blockX, int blockZ) {
 	return rng.chance(VILLAGE_CHANCE) ? VILLAGE : FOREST;
 }
 
+float terrainHeight(float x, float z) {
+	float blockX = x / BLOCK_SIZE;
+	float blockZ = z / BLOCK_SIZE;
+
+	if (blockType(std::floor(blockX), std::floor(blockZ)) != FOREST) {
+		return 0.0f;
+	}
+
+	float hill = std::sin(blockX * glm::pi<float>()) * std::sin(blockZ * glm::pi<float>());
+	return HILL_HEIGHT * hill * hill;
+}
+
 void addHouse(Cell &cell, glm::vec3 center, Rng &rng) {
 	float halfWidth = rng.range(HOUSE_HALF_SIZE);
 	float halfDepth = rng.range(HOUSE_HALF_SIZE);
@@ -107,6 +122,7 @@ void addTrees(Cell &cell, glm::vec3 center, Rng &rng) {
 		float radius = rng.range(TREE_RADIUS);
 		float height = rng.range(TREE_HEIGHT);
 		glm::vec3 position = center + offset;
+		position.y = terrainHeight(position.x, position.z) - TREE_DEPTH_IN_SNOW;
 
 		cell.add(&tree, TREE, position, glm::vec3(radius, height, radius));
 	}

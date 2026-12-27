@@ -157,7 +157,7 @@ int main(void) {
 	disc = Mesh::disc();
 
 	Mesh ground;
-	ground.buildGround(0.0f, 0.0f, [](float x, float z) { return 0.0f; });
+	glm::vec2 groundCenter(INFINITY);
 
 	auto drawMesh = [&](const Mesh &mesh, glm::mat4 model, glm::mat4 vp, int material, glm::vec3 position, glm::vec3 scale) {
 		glm::mat4 mvp = vp * model;
@@ -191,12 +191,6 @@ int main(void) {
 				}
 			}
 		}
-	};
-
-	auto draw = [&](glm::mat4 vp, glm::vec3 around, int radius) {
-		glm::mat4 groundModel = glm::translate(glm::mat4(1.0f), glm::vec3(around.x, 0.0f, around.z));
-		drawMesh(ground, groundModel, vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
-		drawCells(vp, around, radius);
 	};
 
 	Player player;
@@ -265,7 +259,15 @@ int main(void) {
 		glDepthMask(GL_TRUE);
 
 		glm::vec3 viewCenter = eye + glm::normalize(target - eye) * viewCenterDistance;
-		draw(vp, viewCenter, viewRadius);
+		glm::vec2 nearestBlock = glm::round(glm::vec2(viewCenter.x, viewCenter.z) / BLOCK_SIZE) * BLOCK_SIZE;
+
+		if (groundCenter != nearestBlock) {
+			groundCenter = nearestBlock;
+			ground.buildGround(groundCenter.x, groundCenter.y, terrainHeight);
+		}
+
+		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));
+		drawCells(vp, viewCenter, viewRadius);
 		drawMesh(box, playerModel, vp, ROOF, player.position, playerSize);
 
 		glActiveTexture(GL_TEXTURE1);

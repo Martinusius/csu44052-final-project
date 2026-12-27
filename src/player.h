@@ -4,6 +4,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "world.h"
+
 const float MIN_SPEED = 2.0f;
 const float MAX_SPEED = 12.0f;
 const float ACCELERATION = 4.0f;
@@ -35,7 +37,7 @@ struct Player {
 
 		speed = glm::clamp(speed + accelerate * ACCELERATION * deltaTime, MIN_SPEED, MAX_SPEED);
 		position += forward() * speed * deltaTime;
-		position.y = glm::clamp(position.y, MIN_HEIGHT, MAX_HEIGHT);
+		position.y = glm::clamp(position.y, terrainHeight(position.x, position.z) + MIN_HEIGHT, MAX_HEIGHT);
 	}
 
 	glm::mat4 modelMatrix() const {
@@ -51,7 +53,9 @@ struct Player {
 	}
 
 	glm::vec3 cameraPosition() const {
-		return position - forward() * CAMERA_DISTANCE + glm::vec3(0.0f, CAMERA_HEIGHT, 0.0f);
+		glm::vec3 camera = position - forward() * CAMERA_DISTANCE;
+		camera.y = glm::max(camera.y + CAMERA_HEIGHT, terrainHeight(camera.x, camera.z) + MIN_HEIGHT);
+		return camera;
 	}
 };
 
