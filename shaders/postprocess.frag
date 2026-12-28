@@ -5,7 +5,9 @@ in vec2 uv;
 out vec3 finalColor;
 
 uniform sampler2D sceneTexture;
+uniform sampler2D bloomTexture;
 
+const float bloomStrength = 0.8;
 const float exposure = 0.5;
 
 vec3 toneMapACES(vec3 color) {
@@ -14,6 +16,8 @@ vec3 toneMapACES(vec3 color) {
 
 void main() {
 	vec3 color = texture(sceneTexture, uv).rgb;
+
+	color += texture(bloomTexture, uv).rgb * bloomStrength;
 
 	finalColor = pow(toneMapACES(color * exposure), vec3(1.0 / 2.2));
 }

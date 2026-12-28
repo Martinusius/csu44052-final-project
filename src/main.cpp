@@ -60,6 +60,8 @@ static float viewPolar = glm::radians(55.0f);
 static float viewDistance = 45;
 static bool orbitCamera = false;
 
+static float bloomBlurSize = 8.0f;
+
 // Cells drawn around the center
 static int viewRadius = 10;
 static float viewCenterDistance = 64.0f;
@@ -162,9 +164,32 @@ int main(void) {
 	GLuint sceneDepth = makeTexture(5, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, windowWidth, windowHeight, GL_LINEAR);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
 
+	GLuint bloomFBO = makeFramebuffer(makeTexture(6, GL_RGBA16F, GL_RGBA, windowWidth / 2, windowHeight / 2, GL_LINEAR));
+	GLuint blurFBO = makeFramebuffer(makeTexture(7, GL_RGBA16F, GL_RGBA, windowWidth / 2, windowHeight / 2, GL_LINEAR));
+
+	GLuint bloomID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/bloom.frag").c_str());
+	glUseProgram(bloomID);
+	glUniform1i(glGetUniformLocation(bloomID, "sceneTexture"), 4);
+
+	GLuint blurID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/blur.frag").c_str());
+
 	GLuint postprocessID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/postprocess.frag").c_str());
 	glUseProgram(postprocessID);
 	glUniform1i(glGetUniformLocation(postprocessID, "sceneTexture"), 4);
+	glUniform1i(glGetUniformLocation(postprocessID, "bloomTexture"), 6);
+
+	auto blur = [&](GLuint framebuffer, int textureUnit, float blurSize) {
+		glUseProgram(blurID);
+		glUniform1f(glGetUniformLocation(blurID, "blurSize"), blurSize);
+
+		glUniform1i(glGetUniformLocation(blurID, "image"), textureUnit);
+		glUniform2f(glGetUniformLocation(blurID, "direction"), 1.0f, 0.0f);
+		drawFullscreen(blurFBO, windowWidth / 2, windowHeight / 2);
+
+		glUniform1i(glGetUniformLocation(blurID, "image"), 7);
+		glUniform2f(glGetUniformLocation(blurID, "direction"), 0.0f, 1.0f);
+		drawFullscreen(framebuffer, windowWidth / 2, windowHeight / 2);
+	};
 
 	box = Mesh::box();
 	roof = Mesh::roof();
@@ -317,6 +342,10 @@ int main(void) {
 		glActiveTexture(GL_TEXTURE0);
 
 		glDisable(GL_DEPTH_TEST);
+		glUseProgram(bloomID);
+		drawFullscreen(bloomFBO, windowWidth / 2, windowHeight / 2);
+		blur(bloomFBO, 6, bloomBlurSize);
+
 		glUseProgram(postprocessID);
 		drawFullscreen(0, windowWidth, windowHeight);
 		glEnable(GL_DEPTH_TEST);
