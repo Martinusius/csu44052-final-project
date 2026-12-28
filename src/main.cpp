@@ -61,6 +61,7 @@ static float viewDistance = 45;
 static bool orbitCamera = false;
 
 static float bloomBlurSize = 8.0f;
+static float occlusionBlurSize = 2.0f;
 
 // Cells drawn around the center
 static int viewRadius = 10;
@@ -166,6 +167,7 @@ int main(void) {
 
 	GLuint bloomFBO = makeFramebuffer(makeTexture(6, GL_RGBA16F, GL_RGBA, windowWidth / 2, windowHeight / 2, GL_LINEAR));
 	GLuint blurFBO = makeFramebuffer(makeTexture(7, GL_RGBA16F, GL_RGBA, windowWidth / 2, windowHeight / 2, GL_LINEAR));
+	GLuint occlusionFBO = makeFramebuffer(makeTexture(8, GL_R16F, GL_RED, windowWidth / 2, windowHeight / 2, GL_LINEAR));
 
 	GLuint bloomID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/bloom.frag").c_str());
 	glUseProgram(bloomID);
@@ -173,10 +175,15 @@ int main(void) {
 
 	GLuint blurID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/blur.frag").c_str());
 
+	GLuint occlusionID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/ambientocclusion.frag").c_str());
+	glUseProgram(occlusionID);
+	glUniform1i(glGetUniformLocation(occlusionID, "depthTexture"), 5);
+
 	GLuint postprocessID = LoadShadersFromFile(projectPath("shaders/fullscreen.vert").c_str(), projectPath("shaders/postprocess.frag").c_str());
 	glUseProgram(postprocessID);
 	glUniform1i(glGetUniformLocation(postprocessID, "sceneTexture"), 4);
 	glUniform1i(glGetUniformLocation(postprocessID, "bloomTexture"), 6);
+	glUniform1i(glGetUniformLocation(postprocessID, "occlusionTexture"), 8);
 
 	auto blur = [&](GLuint framebuffer, int textureUnit, float blurSize) {
 		glUseProgram(blurID);
@@ -249,6 +256,11 @@ int main(void) {
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 	projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
+	glm::mat4 inverseProjection = glm::inverse(projectionMatrix);
+
+	glUseProgram(occlusionID);
+	glUniformMatrix4fv(glGetUniformLocation(occlusionID, "projection"), 1, GL_FALSE, &projectionMatrix[0][0]);
+	glUniformMatrix4fv(glGetUniformLocation(occlusionID, "inverseProjection"), 1, GL_FALSE, &inverseProjection[0][0]);
 
 	// Time and frame rate tracking
 	static double lastTime = glfwGetTime();
@@ -345,6 +357,10 @@ int main(void) {
 		glUseProgram(bloomID);
 		drawFullscreen(bloomFBO, windowWidth / 2, windowHeight / 2);
 		blur(bloomFBO, 6, bloomBlurSize);
+
+		glUseProgram(occlusionID);
+		drawFullscreen(occlusionFBO, windowWidth / 2, windowHeight / 2);
+		blur(occlusionFBO, 8, occlusionBlurSize);
 
 		glUseProgram(postprocessID);
 		drawFullscreen(0, windowWidth, windowHeight);
