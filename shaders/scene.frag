@@ -38,6 +38,7 @@ const float starGrid = 300.0;
 const float starChance = 0.003;
 const float moonEdge = 0.9993;
 const float fogDistance = 110.0;
+const float minReflection = 0.4;
 
 vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	vec3 local = p - position;
@@ -116,6 +117,12 @@ void main() {
 
 	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, objectPosition, objectScale), n, shadow);
 	if (material == WALL && isWindow(worldPosition, objectPosition, objectScale)) color = windowColor;
+
+	if (material == ICE) {
+		vec3 viewDir = normalize(worldPosition - cameraPosition);
+		float fresnel = pow(1.0 - max(dot(-viewDir, n), 0.0), 5.0);
+		color = mix(color, skyColor(reflect(viewDir, n)), mix(minReflection, 1.0, fresnel));
+	}
 
 	finalColor = addFog(color, worldPosition - cameraPosition);
 }
