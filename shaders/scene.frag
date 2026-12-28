@@ -22,12 +22,22 @@ const int ROOF = 2;
 const int TREE = 3;
 const int ICE = 4;
 const int SKY = 5;
+const int METAL = 6;
+const int LAMP = 7;
+
+const int SHAPE_NONE = 0;
+const int SHAPE_BOX = 1;
+const int SHAPE_ROOF = 2;
+const int SHAPE_ROTATED_ROOF = 3;
+const int SHAPE_TREE = 4;
 
 const vec3 moonColor = vec3(0.55, 0.68, 1.0);
 const vec3 iceColor = vec3(0.10, 0.17, 0.26);
 const vec3 redPaint = vec3(0.93, 0.18, 0.13);
 const vec3 brownPaint = vec3(0.83, 0.54, 0.30);
+const vec3 metalColor = vec3(0.08);
 const vec3 windowColor = vec3(2.4, 1.35, 0.55);
+const vec3 lampColor = vec3(4.0, 2.6, 1.2);
 const vec3 horizonColor = vec3(0.1, 0.19, 0.42);
 const vec3 zenithColor = vec3(0.03, 0.06, 0.16);
 
@@ -40,11 +50,14 @@ const float starChance = 0.003;
 const float moonEdge = 0.9993;
 const float fogDistance = 110.0;
 const float minReflection = 0.4;
+const float lightRadius = 8.0;
 
 const float CELL_SIZE = 8.0;
 const int MAX_OBJECTS = 2;
 const int GRID_SIZE = 32;
-const int GRID_WIDTH = GRID_SIZE * MAX_OBJECTS * 2;
+const int LIGHT_TEXEL = MAX_OBJECTS * 2;
+const int TEXELS_PER_CELL = LIGHT_TEXEL + 2;
+const int GRID_WIDTH = GRID_SIZE * TEXELS_PER_CELL;
 const int MAX_CELLS = 24;
 const float MAX_OBJECT_HEIGHT = 10.0;
 const float MISS = 1e9;
@@ -79,6 +92,7 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	}
 
 	if (mat == ICE) return iceColor;
+	if (mat == METAL || mat == LAMP) return metalColor;
 
 	float planks = texture(villageTexture, vec2(p.x + p.z, p.y) * plankTiling).g;
 	return mix(redPaint, brownPaint, fract(position.x)) * planks;
@@ -92,6 +106,12 @@ bool isWindow(vec3 p, vec3 position, vec3 scale) {
 
 float random(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+vec3 getEmission(int mat, vec3 p, vec3 position, vec3 scale) {
+	if (mat == LAMP) return lampColor;
+	if (mat == WALL && isWindow(p, position, scale)) return windowColor;
+	return vec3(0.0);
 }
 
 Hit hitBox(vec3 origin, vec3 dir) {
@@ -193,23 +213,30 @@ Hit hitTree(vec3 origin, vec3 dir) {
 	return hit;
 }
 
-Hit hitObject(vec3 origin, vec3 dir, int mat, vec3 position, vec3 scale) {
+vec3 swapXZ(vec3 v) {
+	return vec3(v.z, v.y, v.x);
+}
+
+Hit hitRotatedRoof(vec3 origin, vec3 dir) {
+	Hit hit = hitRoof(swapXZ(origin), swapXZ(dir));
+	hit.normal = swapXZ(hit.normal);
+	return hit;
+}
+
+Hit hitObject(vec3 origin, vec3 dir, int shape, vec3 position, vec3 scale) {
 	origin = (origin - position) / scale;
 	dir /= scale;
 
 	Hit hit;
-	if (mat == WALL) {
-		hit = hitBox(origin, dir);
-	} else if (mat == TREE) {
-		hit = hitTree(origin, dir);
-	} else if (scale.x < scale.z) {
-		hit = hitRoof(vec3(origin.z, origin.y, origin.x), vec3(dir.z, dir.y, dir.x));
-		hit.normal = vec3(hit.normal.z, hit.normal.y, hit.normal.x);
-	} else {
-		hit = hitRoof(origin, dir);
-	}
+	if (shape == SHAPE_BOX) hit = hitBox(origin, dir);
+	if (shape == SHAPE_ROOF) hit = hitRoof(origin, dir);
+	if (shape == SHAPE_ROTATED_ROOF) hit = hitRotatedRoof(origin, dir);
+	if (shape == SHAPE_TREE) hit = hitTree(origin, dir);
 
-	return Hit(hit.distance, normalize(hit.normal / scale), mat, position, scale);
+	hit.normal = normalize(hit.normal / scale);
+	hit.position = position;
+	hit.scale = scale;
+	return hit;
 }
 
 vec4 readSceneGrid(int x, int y) {
@@ -229,15 +256,15 @@ Hit trace(vec3 origin, vec3 dir) {
 		ivec2 gridCell = cell & (GRID_SIZE - 1);
 
 		for (int j = 0; j < MAX_OBJECTS; ++j) {
-			int x = (gridCell.x * MAX_OBJECTS + j) * 2;
-			vec4 object = readSceneGrid(x, gridCell.y);
-			int mat = int(object.w);
+			int x = gridCell.x * TEXELS_PER_CELL + j * 2;
+			vec4 positionShape = readSceneGrid(x, gridCell.y);
+			int shape = int(positionShape.w);
+			if (shape == SHAPE_NONE) continue;
 
-			if (mat >= WALL && mat <= TREE) {
-				vec3 scale = readSceneGrid(x + 1, gridCell.y).xyz;
-				Hit objectHit = hitObject(origin, dir, mat, object.xyz, scale);
-				if (objectHit.distance < hit.distance) hit = objectHit;
-			}
+			vec4 scaleMaterial = readSceneGrid(x + 1, gridCell.y);
+			Hit objectHit = hitObject(origin, dir, shape, positionShape.xyz, scaleMaterial.xyz);
+			objectHit.material = int(scaleMaterial.w);
+			if (objectHit.distance < hit.distance) hit = objectHit;
 		}
 
 		float edgeX = (dir.x > 0.0 ? cell.x + 1 : cell.x) * CELL_SIZE;
@@ -261,10 +288,30 @@ vec3 skyColor(vec3 dir) {
 	return skyGradient(dir) + star * starFade + 3.0 * moon;
 }
 
-vec3 shade(vec3 albedo, vec3 n, float shadow) {
+vec3 pointLights(vec3 p, vec3 n) {
+	ivec2 cell = ivec2(floor(p.xz / CELL_SIZE));
+	vec3 light = vec3(0.0);
+
+	for (int offsetX = -1; offsetX <= 1; ++offsetX) {
+		for (int offsetZ = -1; offsetZ <= 1; ++offsetZ) {
+			ivec2 gridCell = (cell + ivec2(offsetX, offsetZ)) & (GRID_SIZE - 1);
+			int x = gridCell.x * TEXELS_PER_CELL + LIGHT_TEXEL;
+			vec3 toLight = readSceneGrid(x, gridCell.y).xyz - p;
+			vec3 lightColor = readSceneGrid(x + 1, gridCell.y).xyz;
+
+			float distance = length(toLight);
+			float fade = max(1.0 - distance / lightRadius, 0.0);
+			light += lightColor * fade * fade * max(dot(n, toLight / distance), 0.0);
+		}
+	}
+
+	return light;
+}
+
+vec3 shade(vec3 albedo, vec3 p, vec3 n, float shadow) {
 	float NdotL = max(dot(n, moonDirection), 0.0);
 	vec3 ambient = mix(moonColor * 0.2, vec3(0.09, 0.15, 0.36), 0.5 + 0.5 * n.y);
-	vec3 light = moonColor * 0.8 * NdotL * shadow + ambient;
+	vec3 light = moonColor * 0.8 * NdotL * shadow + ambient + pointLights(p, n);
 
 	return albedo * light;
 }
@@ -275,8 +322,7 @@ vec3 addFog(vec3 color, vec3 toSurface) {
 }
 
 vec3 surfaceColor(int mat, vec3 p, vec3 n, vec3 position, vec3 scale, float shadow) {
-	if (mat == WALL && isWindow(p, position, scale)) return windowColor;
-	return shade(getAlbedo(mat, p, n, position, scale), n, shadow);
+	return shade(getAlbedo(mat, p, n, position, scale), p, n, shadow) + getEmission(mat, p, position, scale);
 }
 
 vec3 reflection(vec3 dir) {

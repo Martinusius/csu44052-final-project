@@ -31,7 +31,14 @@ const Range TREE_HEIGHT = { 3.0f, 5.5f };
 const float TREE_DEPTH_IN_SNOW = 0.3f;
 const glm::vec3 TREE_OFFSETS[] = { glm::vec3(-1.4f, 0.0f, 1.2f), glm::vec3(1.4f, 0.0f, -1.3f) };
 
-Mesh box, roof, tree, disc;
+const float LAMP_CHANCE = 0.3f;
+const float LAMP_HEIGHT = 2.4f;
+const float LAMP_HALF_SIZE = 0.16f;
+const float LAMP_POST_HALF_WIDTH = 0.06f;
+const glm::vec3 LAMP_OFFSET(3.0f, 0.0f, 3.0f);
+const glm::vec3 LAMP_LIGHT(1.4f, 0.9f, 0.4f);
+
+Mesh box, roof, rotatedRoof, tree, disc;
 
 enum Material {
 	SNOW,
@@ -39,7 +46,9 @@ enum Material {
 	ROOF,
 	TREE,
 	ICE,
-	SKY
+	SKY,
+	METAL,
+	LAMP
 };
 
 enum BlockType {
@@ -52,15 +61,20 @@ struct Object {
 	Material material;
 	glm::vec3 position;
 	glm::vec3 scale;
-	bool rotated = false;
+};
+
+struct Light {
+	glm::vec3 position;
+	glm::vec3 color;
 };
 
 struct Cell {
 	int count = 0;
 	Object objects[MAX_OBJECTS];
+	Light light = { glm::vec3(0.0f), glm::vec3(0.0f) };
 
-	void add(const Mesh *mesh, Material material, glm::vec3 position, glm::vec3 scale, bool rotated = false) {
-		objects[count++] = { mesh, material, position, scale, rotated };
+	void add(const Mesh *mesh, Material material, glm::vec3 position, glm::vec3 scale) {
+		objects[count++] = { mesh, material, position, scale };
 	}
 };
 
@@ -100,16 +114,15 @@ void addHouse(Cell &cell, glm::vec3 center, Rng &rng) {
 	float roofHeight = rng.range(ROOF_HEIGHT);
 	float roofHalfHeight = roofHeight * 0.5f;
 
-	bool rotated = halfWidth < halfDepth;
+	const Mesh *roofMesh = halfWidth < halfDepth ? &rotatedRoof : &roof;
 
 	cell.add(&box, WALL,
 			 center + glm::vec3(0.0f, wallHalfHeight, 0.0f),
 			 glm::vec3(halfWidth, wallHalfHeight, halfDepth));
 
-	cell.add(&roof, ROOF,
+	cell.add(roofMesh, ROOF,
 			 center + glm::vec3(0.0f, wallHeight + roofHalfHeight, 0.0f),
-			 glm::vec3(halfWidth + ROOF_OVERHANG, roofHalfHeight, halfDepth + ROOF_OVERHANG),
-			 rotated);
+			 glm::vec3(halfWidth + ROOF_OVERHANG, roofHalfHeight, halfDepth + ROOF_OVERHANG));
 }
 
 void addPond(Cell &cell, glm::vec3 center, Rng &rng) {
@@ -127,6 +140,16 @@ void addTrees(Cell &cell, glm::vec3 center, Rng &rng) {
 
 		cell.add(&tree, TREE, position, glm::vec3(radius, height, radius));
 	}
+}
+
+void addStreetLamp(Cell &cell, glm::vec3 center) {
+	glm::vec3 base = center + LAMP_OFFSET;
+	glm::vec3 lampPosition = base + glm::vec3(0.0f, LAMP_HEIGHT, 0.0f);
+	float halfHeight = LAMP_HEIGHT * 0.5f;
+
+	cell.add(&box, METAL, base + glm::vec3(0.0f, halfHeight, 0.0f), glm::vec3(LAMP_POST_HALF_WIDTH, halfHeight, LAMP_POST_HALF_WIDTH));
+	cell.add(&box, LAMP, lampPosition, glm::vec3(LAMP_HALF_SIZE));
+	cell.light = { lampPosition, LAMP_LIGHT };
 }
 
 Cell cellAt(int cellX, int cellZ) {
@@ -147,6 +170,9 @@ Cell cellAt(int cellX, int cellZ) {
 	glm::vec3 cellCenter((cellX + 0.5f) * CELL_SIZE, 0.0f, (cellZ + 0.5f) * CELL_SIZE);
 
 	if (localX == CELLS_PER_BLOCK - 1 || localZ == CELLS_PER_BLOCK - 1) {
+		if (isVillage && random < LAMP_CHANCE) {
+			addStreetLamp(cell, cellCenter);
+		}
 		return cell;
 	}
 

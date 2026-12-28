@@ -206,7 +206,8 @@ int main(void) {
 	};
 
 	box = Mesh::box();
-	roof = Mesh::roof();
+	roof = Mesh::roof(false);
+	rotatedRoof = Mesh::roof(true);
 	tree = Mesh::tree();
 	disc = Mesh::disc();
 
@@ -235,9 +236,6 @@ int main(void) {
 	auto drawObject = [&](const Object &object, glm::mat4 vp) {
 		glm::mat4 model = glm::translate(glm::mat4(1.0f), object.position);
 		model = glm::scale(model, object.scale);
-		if (object.rotated) {
-			model = glm::rotate(model, glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
-		}
 		drawMesh(*object.mesh, model, vp, object.material, object.position, object.scale);
 	};
 

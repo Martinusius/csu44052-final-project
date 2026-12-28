@@ -13,7 +13,16 @@ void addQuad(std::vector<glm::vec3> &triangles, glm::vec3 a, glm::vec3 b, glm::v
 	triangles.insert(triangles.end(), { a, b, c, a, c, d });
 }
 
+enum Shape {
+	SHAPE_NONE,
+	SHAPE_BOX,
+	SHAPE_ROOF,
+	SHAPE_ROTATED_ROOF,
+	SHAPE_TREE
+};
+
 struct Mesh {
+	Shape shape = SHAPE_NONE;
 	GLuint vao = 0;
 	GLuint vbo;
 	GLsizei count;
@@ -75,11 +84,12 @@ struct Mesh {
 		}
 
 		Mesh mesh;
+		mesh.shape = SHAPE_BOX;
 		mesh.build(triangles, glm::vec3(0.0f));
 		return mesh;
 	}
 
-	static Mesh roof() {
+	static Mesh roof(bool rotated) {
 		glm::vec3 backLeft(-1, -1, -1);
 		glm::vec3 backRight(1, -1, -1);
 		glm::vec3 frontRight(1, -1, 1);
@@ -95,7 +105,14 @@ struct Mesh {
 		addQuad(triangles, frontLeft, frontRight, topRight, topLeft);
 		addQuad(triangles, backLeft, backRight, frontRight, frontLeft);
 
+		if (rotated) {
+			for (glm::vec3 &vertex : triangles) {
+				std::swap(vertex.x, vertex.z);
+			}
+		}
+
 		Mesh mesh;
+		mesh.shape = rotated ? SHAPE_ROTATED_ROOF : SHAPE_ROOF;
 		mesh.build(triangles, glm::vec3(0.0f, -0.5f, 0.0f));
 		return mesh;
 	}
@@ -125,6 +142,7 @@ struct Mesh {
 		}
 
 		Mesh mesh;
+		mesh.shape = SHAPE_TREE;
 		mesh.build(triangles, glm::vec3(0.0f, 0.25f, 0.0f));
 		return mesh;
 	}

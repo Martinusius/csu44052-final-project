@@ -9,7 +9,8 @@
 
 const int GRID_SIZE = 32;
 const int GRID_RADIUS = GRID_SIZE / 2 - 1;
-const int TEXELS_PER_CELL = MAX_OBJECTS * 2;
+const int LIGHT_TEXEL = MAX_OBJECTS * 2;
+const int TEXELS_PER_CELL = LIGHT_TEXEL + 2;
 const int GRID_WIDTH = GRID_SIZE * TEXELS_PER_CELL;
 
 void updateSceneGrid(int textureUnit, glm::vec2 center) {
@@ -21,9 +22,12 @@ void updateSceneGrid(int textureUnit, glm::vec2 center) {
 		glm::vec4 *cellTexels = &texels[row * GRID_WIDTH + column * TEXELS_PER_CELL];
 
 		for (int i = 0; i < cell.count; ++i) {
-			cellTexels[i * 2] = glm::vec4(cell.objects[i].position, cell.objects[i].material);
-			cellTexels[i * 2 + 1] = glm::vec4(cell.objects[i].scale, 0.0f);
+			cellTexels[i * 2] = glm::vec4(cell.objects[i].position, cell.objects[i].mesh->shape);
+			cellTexels[i * 2 + 1] = glm::vec4(cell.objects[i].scale, cell.objects[i].material);
 		}
+
+		cellTexels[LIGHT_TEXEL] = glm::vec4(cell.light.position, 0.0f);
+		cellTexels[LIGHT_TEXEL + 1] = glm::vec4(cell.light.color, 0.0f);
 	});
 
 	glActiveTexture(GL_TEXTURE0 + textureUnit);
