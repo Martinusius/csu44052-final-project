@@ -24,6 +24,7 @@
 #include "world.h"
 #include "player.h"
 #include "framebuffer.h"
+#include "scenegrid.h"
 
 static GLFWwindow *window;
 static int windowWidth = 1280;
@@ -161,6 +162,8 @@ int main(void) {
 	bindTexture(2, LoadTextureTileBox(projectPath("assets/textures/snow.jpg").c_str()), "snowTexture");
 	bindTexture(3, LoadTextureTileBox(projectPath("assets/textures/village.jpg").c_str()), "villageTexture");
 
+	makeTexture(9, GL_RGBA32F, GL_RGBA, GRID_WIDTH, GRID_SIZE, GL_NEAREST);
+
 	GLuint sceneFBO = makeFramebuffer(makeTexture(4, GL_RGBA16F, GL_RGBA, windowWidth, windowHeight, GL_LINEAR));
 	GLuint sceneDepth = makeTexture(5, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, windowWidth, windowHeight, GL_LINEAR);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
@@ -226,18 +229,11 @@ int main(void) {
 	};
 
 	auto forEachObject = [&](glm::vec3 around, int radius, auto action) {
-		int centerCellX = cellIndex(around.x);
-		int centerCellZ = cellIndex(around.z);
-
-		for (int cellX = centerCellX - radius; cellX <= centerCellX + radius; ++cellX) {
-			for (int cellZ = centerCellZ - radius; cellZ <= centerCellZ + radius; ++cellZ) {
-				Cell cell = cellAt(cellX, cellZ);
-
-				for (int i = 0; i < cell.count; ++i) {
-					action(cell.objects[i]);
-				}
+		forEachCell(around.x, around.z, radius, [&](int cellX, int cellZ, const Cell &cell) {
+			for (int i = 0; i < cell.count; ++i) {
+				action(cell.objects[i]);
 			}
-		}
+		});
 	};
 
 	auto drawCells = [&](glm::mat4 vp, glm::vec3 around, int radius) {
@@ -342,6 +338,7 @@ int main(void) {
 		if (groundCenter != nearestBlock) {
 			groundCenter = nearestBlock;
 			ground.buildGround(groundCenter.x, groundCenter.y, terrainHeight);
+			updateSceneGrid(9, groundCenter);
 		}
 
 		drawMesh(ground, glm::mat4(1.0f), vp, SNOW, glm::vec3(0.0f), glm::vec3(1.0f));

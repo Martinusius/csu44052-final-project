@@ -1,6 +1,7 @@
 #ifndef _WORLD_H_
 #define _WORLD_H_
 
+#include <functional>
 #include <glm/glm.hpp>
 #include "mesh.h"
 #include "rng.h"
@@ -160,6 +161,17 @@ Cell cellAt(int cellX, int cellZ) {
 	}
 
 	return cell;
+}
+
+void forEachCell(float centerX, float centerZ, int radius, std::function<void(int, int, const Cell &)> action) {
+	int centerCellX = cellIndex(centerX);
+	int centerCellZ = cellIndex(centerZ);
+
+	for (int cellX = centerCellX - radius; cellX <= centerCellX + radius; ++cellX) {
+		for (int cellZ = centerCellZ - radius; cellZ <= centerCellZ + radius; ++cellZ) {
+			action(cellX, cellZ, cellAt(cellX, cellZ));
+		}
+	}
 }
 
 #endif
