@@ -52,6 +52,9 @@ const int TREE_LAYERS = 4;
 const float LAYER_SPACING = 0.22;
 const float LAYER_HEIGHT = 0.36;
 
+const int SHADOW_RAYS = 8;
+const float MOON_SIZE = 0.12;
+
 struct Hit {
 	float distance;
 	vec3 normal;
@@ -285,6 +288,20 @@ vec3 reflection(vec3 dir) {
 	return addFog(surfaceColor(hit.material, p, hit.normal, hit.position, hit.scale, shadow), dir * hit.distance);
 }
 
+float softShadow(vec3 n) {
+	int visible = 0;
+
+	for (int i = 0; i < SHADOW_RAYS; ++i) {
+		vec3 seed = vec3(gl_FragCoord.xy, i);
+		vec3 offset = vec3(random(seed), random(seed + 0.3), random(seed + 0.6)) - 0.5;
+		vec3 dir = normalize(moonDirection + offset * MOON_SIZE);
+
+		if (trace(worldPosition + n * 0.01, dir).distance == MISS) visible++;
+	}
+
+	return float(visible) / SHADOW_RAYS;
+}
+
 void main() {
 	if (material == SKY) {
 		finalColor = skyColor(normalize(worldPosition - cameraPosition));
@@ -302,6 +319,8 @@ void main() {
 		float existingDepth = texture(depthMap, depthUV).r;
 		shadow = (depth >= existingDepth + 1e-3) ? 0.2 : 1.0;
 	}
+
+	if (NdotL > 0.0) shadow *= mix(0.2, 1.0, softShadow(n));
 
 	vec3 color = surfaceColor(material, worldPosition, n, objectPosition, objectScale, shadow);
 

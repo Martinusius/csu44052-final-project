@@ -67,7 +67,6 @@ static float occlusionBlurSize = 2.0f;
 // Cells drawn around the center
 static int viewRadius = 10;
 static float viewCenterDistance = 64.0f;
-static int shadowRadius = 7;
 static float skySize = 100.0f;
 
 static float maxDeltaTime = 0.05f;
@@ -313,7 +312,6 @@ int main(void) {
 		glViewport(0, 0, shadowMapWidth, shadowMapHeight);
 		glClear(GL_DEPTH_BUFFER_BIT);
 		glUseProgram(programID);
-		drawCells(lightMVP, lightTarget, shadowRadius);
 		owl.render(lightMVP, lightMVP, player.modelMatrix());
 		drawReindeer(lightMVP);
 		glBindFramebuffer(GL_FRAMEBUFFER, sceneFBO);
