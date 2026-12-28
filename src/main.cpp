@@ -70,6 +70,7 @@ static float viewCenterDistance = 64.0f;
 static float skySize = 100.0f;
 
 static float maxDeltaTime = 0.05f;
+static int snowflakeCount = 3000;
 
 static const int FLAP_ANIMATION = 0;
 static const int GLIDE_ANIMATION = 1;
@@ -164,6 +165,9 @@ int main(void) {
 	makeTexture(9, GL_RGBA32F, GL_RGBA, GRID_WIDTH, GRID_SIZE, GL_NEAREST);
 	glUniform1i(uniform("sceneGrid"), 9);
 
+	GLuint snowID = LoadShadersFromFile(projectPath("shaders/snow.vert").c_str(), projectPath("shaders/snow.frag").c_str());
+	glEnable(GL_PROGRAM_POINT_SIZE);
+
 	GLuint sceneFBO = makeFramebuffer(makeTexture(4, GL_RGBA16F, GL_RGBA, windowWidth, windowHeight, GL_LINEAR));
 	GLuint sceneDepth = makeTexture(5, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, windowWidth, windowHeight, GL_LINEAR);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
@@ -205,6 +209,15 @@ int main(void) {
 	roof = Mesh::roof();
 	tree = Mesh::tree();
 	disc = Mesh::disc();
+
+	Rng snowRng(0, 0);
+	std::vector<glm::vec3> snowPositions;
+	for (int i = 0; i < snowflakeCount; ++i) {
+		snowPositions.push_back(glm::vec3(snowRng.range(0.0f, 1.0f), snowRng.range(0.0f, 1.0f), snowRng.range(0.0f, 1.0f)));
+	}
+
+	Mesh snowflakes;
+	snowflakes.build(snowPositions, glm::vec3(0.0f));
 
 	Mesh ground;
 	glm::vec2 groundCenter(INFINITY);
@@ -344,6 +357,16 @@ int main(void) {
 		drawCells(vp, viewCenter, viewRadius);
 		owl.render(vp, lightMVP, player.modelMatrix());
 		drawReindeer(vp);
+
+		glUseProgram(snowID);
+		glUniformMatrix4fv(glGetUniformLocation(snowID, "VP"), 1, GL_FALSE, &vp[0][0]);
+		glUniform3fv(glGetUniformLocation(snowID, "cameraPosition"), 1, &eye[0]);
+		glUniform1f(glGetUniformLocation(snowID, "time"), time);
+
+		glDepthMask(GL_FALSE);
+		glBindVertexArray(snowflakes.vao);
+		glDrawArrays(GL_POINTS, 0, snowflakeCount);
+		glDepthMask(GL_TRUE);
 
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, 0);
