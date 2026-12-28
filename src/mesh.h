@@ -102,7 +102,7 @@ struct Mesh {
 
 	static Mesh tree() {
 		const int layers = 4;
-		const int segments = 12;
+		const int segments = 48;
 		const float twoPi = glm::two_pi<float>();
 
 		std::vector<glm::vec3> triangles;

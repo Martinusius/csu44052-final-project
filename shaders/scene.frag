@@ -14,6 +14,7 @@ uniform vec3 cameraPosition;
 uniform sampler2D depthMap;
 uniform sampler2D snowTexture;
 uniform sampler2D villageTexture;
+uniform sampler2D sceneGrid;
 
 const int SNOW = 0;
 const int WALL = 1;
@@ -39,6 +40,25 @@ const float starChance = 0.003;
 const float moonEdge = 0.9993;
 const float fogDistance = 110.0;
 const float minReflection = 0.4;
+
+const float CELL_SIZE = 8.0;
+const int MAX_OBJECTS = 2;
+const int GRID_SIZE = 32;
+const int GRID_WIDTH = GRID_SIZE * MAX_OBJECTS * 2;
+const int MAX_CELLS = 24;
+const float MAX_OBJECT_HEIGHT = 10.0;
+const float MISS = 1e9;
+const int TREE_LAYERS = 4;
+const float LAYER_SPACING = 0.22;
+const float LAYER_HEIGHT = 0.36;
+
+struct Hit {
+	float distance;
+	vec3 normal;
+	int material;
+	vec3 position;
+	vec3 scale;
+};
 
 vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	vec3 local = p - position;
@@ -71,6 +91,160 @@ float random(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
+Hit hitBox(vec3 origin, vec3 dir) {
+	Hit hit;
+	hit.distance = MISS;
+
+	vec3 distance1 = (-1.0 - origin) / dir;
+	vec3 distance2 = (1.0 - origin) / dir;
+	vec3 enter = min(distance1, distance2);
+	vec3 exit = max(distance1, distance2);
+
+	float lastEnter = max(enter.x, max(enter.y, enter.z));
+	float firstExit = min(exit.x, min(exit.y, exit.z));
+
+	if (lastEnter > 0.0 && lastEnter < firstExit) {
+		hit.distance = lastEnter;
+
+		if (lastEnter == enter.x) hit.normal = vec3(-dir.x, 0.0, 0.0);
+		else if (lastEnter == enter.y) hit.normal = vec3(0.0, -dir.y, 0.0);
+		else hit.normal = vec3(0.0, 0.0, -dir.z);
+	}
+
+	return hit;
+}
+
+Hit hitRoof(vec3 origin, vec3 dir) {
+	Hit hit;
+	hit.distance = MISS;
+
+	float distance = (-1.0 - origin.y) / dir.y;
+	vec3 p = origin + dir * distance;
+	if (distance > 0.0 && abs(p.x) < 1.0 && abs(p.z) < 1.0) {
+		hit.distance = distance;
+		hit.normal = vec3(0.0, -1.0, 0.0);
+	}
+
+	for (float side = -1.0; side <= 1.0; side += 2.0) {
+		distance = (side - origin.x) / dir.x;
+		p = origin + dir * distance;
+		if (distance > 0.0 && distance < hit.distance && p.y > -1.0 && p.y + 2.0 * abs(p.z) < 1.0) {
+			hit.distance = distance;
+			hit.normal = vec3(side, 0.0, 0.0);
+		}
+
+		vec3 slope = vec3(0.0, 1.0, 2.0 * side);
+		distance = (1.0 - dot(slope, origin)) / dot(slope, dir);
+		p = origin + dir * distance;
+		if (distance > 0.0 && distance < hit.distance && abs(p.x) < 1.0 && abs(p.y) < 1.0) {
+			hit.distance = distance;
+			hit.normal = slope;
+		}
+	}
+
+	return hit;
+}
+
+Hit hitCone(vec3 origin, vec3 dir, float slope, float minY, float maxY) {
+	Hit hit;
+	hit.distance = MISS;
+
+	float slope2 = slope * slope;
+	float a = dir.x * dir.x + dir.z * dir.z - dir.y * dir.y * slope2;
+	float b = origin.x * dir.x + origin.z * dir.z - origin.y * dir.y * slope2;
+	float c = origin.x * origin.x + origin.z * origin.z - origin.y * origin.y * slope2;
+	float discriminant = b * b - a * c;
+
+	if (discriminant > 0.0) {
+		for (float side = -1.0; side <= 1.0; side += 2.0) {
+			float distance = (-b + side * sqrt(discriminant)) / a;
+			vec3 p = origin + dir * distance;
+
+			if (distance > 0.0 && distance < hit.distance && p.y > minY && p.y < maxY) {
+				hit.distance = distance;
+				hit.normal = vec3(p.x, -p.y * slope2, p.z);
+			}
+		}
+	}
+
+	return hit;
+}
+
+Hit hitTree(vec3 origin, vec3 dir) {
+	Hit hit;
+	hit.distance = MISS;
+
+	for (int layer = 0; layer < TREE_LAYERS; ++layer) {
+		float bottomY = layer * LAYER_SPACING;
+		float topY = layer == TREE_LAYERS - 1 ? 1.0 : bottomY + LAYER_HEIGHT;
+		float bottomRadius = 1.0 - bottomY;
+		float topRadius = (1.0 - topY) * 0.4;
+
+		float slope = (bottomRadius - topRadius) / (topY - bottomY);
+		float tipY = bottomY + bottomRadius / slope;
+
+		Hit layerHit = hitCone(origin - vec3(0.0, tipY, 0.0), dir, slope, bottomY - tipY, topY - tipY);
+		if (layerHit.distance < hit.distance) hit = layerHit;
+	}
+
+	return hit;
+}
+
+Hit hitObject(vec3 origin, vec3 dir, int mat, vec3 position, vec3 scale) {
+	origin = (origin - position) / scale;
+	dir /= scale;
+
+	Hit hit;
+	if (mat == WALL) {
+		hit = hitBox(origin, dir);
+	} else if (mat == TREE) {
+		hit = hitTree(origin, dir);
+	} else if (scale.x < scale.z) {
+		hit = hitRoof(vec3(origin.z, origin.y, origin.x), vec3(dir.z, dir.y, dir.x));
+		hit.normal = vec3(hit.normal.z, hit.normal.y, hit.normal.x);
+	} else {
+		hit = hitRoof(origin, dir);
+	}
+
+	return Hit(hit.distance, normalize(hit.normal / scale), mat, position, scale);
+}
+
+vec4 readSceneGrid(int x, int y) {
+	return texture(sceneGrid, vec2(x + 0.5, y + 0.5) / vec2(GRID_WIDTH, GRID_SIZE));
+}
+
+Hit trace(vec3 origin, vec3 dir) {
+	Hit hit;
+	hit.distance = MISS;
+	float travelled = 0.0;
+
+	for (int i = 0; i < MAX_CELLS; ++i) {
+		vec3 p = origin + dir * travelled;
+		if (travelled > hit.distance || p.y > MAX_OBJECT_HEIGHT) break;
+
+		ivec2 cell = ivec2(floor(p.xz / CELL_SIZE));
+		ivec2 gridCell = cell & (GRID_SIZE - 1);
+
+		for (int j = 0; j < MAX_OBJECTS; ++j) {
+			int x = (gridCell.x * MAX_OBJECTS + j) * 2;
+			vec4 object = readSceneGrid(x, gridCell.y);
+			int mat = int(object.w);
+
+			if (mat >= WALL && mat <= TREE) {
+				vec3 scale = readSceneGrid(x + 1, gridCell.y).xyz;
+				Hit objectHit = hitObject(origin, dir, mat, object.xyz, scale);
+				if (objectHit.distance < hit.distance) hit = objectHit;
+			}
+		}
+
+		float edgeX = (dir.x > 0.0 ? cell.x + 1 : cell.x) * CELL_SIZE;
+		float edgeZ = (dir.z > 0.0 ? cell.y + 1 : cell.y) * CELL_SIZE;
+		travelled = min((edgeX - origin.x) / dir.x, (edgeZ - origin.z) / dir.z) + 0.001;
+	}
+
+	return hit;
+}
+
 vec3 skyGradient(vec3 dir) {
 	vec3 sky = mix(horizonColor, zenithColor, smoothstep(0.0, 0.6, dir.y));
 	float moonGlow = pow(max(dot(dir, moonDirection), 0.0), 6.0);
@@ -97,6 +271,20 @@ vec3 addFog(vec3 color, vec3 toSurface) {
 	return mix(color, skyGradient(normalize(toSurface)), fog);
 }
 
+vec3 surfaceColor(int mat, vec3 p, vec3 n, vec3 position, vec3 scale, float shadow) {
+	if (mat == WALL && isWindow(p, position, scale)) return windowColor;
+	return shade(getAlbedo(mat, p, n, position, scale), n, shadow);
+}
+
+vec3 reflection(vec3 dir) {
+	Hit hit = trace(worldPosition, dir);
+	if (hit.distance == MISS) return skyColor(dir);
+
+	vec3 p = worldPosition + dir * hit.distance;
+	float shadow = trace(p + hit.normal * 0.01, moonDirection).distance == MISS ? 1.0 : 0.2;
+	return addFog(surfaceColor(hit.material, p, hit.normal, hit.position, hit.scale, shadow), dir * hit.distance);
+}
+
 void main() {
 	if (material == SKY) {
 		finalColor = skyColor(normalize(worldPosition - cameraPosition));
@@ -115,13 +303,12 @@ void main() {
 		shadow = (depth >= existingDepth + 1e-3) ? 0.2 : 1.0;
 	}
 
-	vec3 color = shade(getAlbedo(material, worldPosition, worldNormal, objectPosition, objectScale), n, shadow);
-	if (material == WALL && isWindow(worldPosition, objectPosition, objectScale)) color = windowColor;
+	vec3 color = surfaceColor(material, worldPosition, n, objectPosition, objectScale, shadow);
 
 	if (material == ICE) {
 		vec3 viewDir = normalize(worldPosition - cameraPosition);
 		float fresnel = pow(1.0 - max(dot(-viewDir, n), 0.0), 5.0);
-		color = mix(color, skyColor(reflect(viewDir, n)), mix(minReflection, 1.0, fresnel));
+		color = mix(color, reflection(reflect(viewDir, n)), mix(minReflection, 1.0, fresnel));
 	}
 
 	finalColor = addFog(color, worldPosition - cameraPosition);

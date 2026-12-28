@@ -163,6 +163,7 @@ int main(void) {
 	bindTexture(3, LoadTextureTileBox(projectPath("assets/textures/village.jpg").c_str()), "villageTexture");
 
 	makeTexture(9, GL_RGBA32F, GL_RGBA, GRID_WIDTH, GRID_SIZE, GL_NEAREST);
+	glUniform1i(uniform("sceneGrid"), 9);
 
 	GLuint sceneFBO = makeFramebuffer(makeTexture(4, GL_RGBA16F, GL_RGBA, windowWidth, windowHeight, GL_LINEAR));
 	GLuint sceneDepth = makeTexture(5, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, windowWidth, windowHeight, GL_LINEAR);
