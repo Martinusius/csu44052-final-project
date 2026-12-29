@@ -338,6 +338,7 @@ int main(void) {
 		glUseProgram(programID);
 		glUniformMatrix4fv(lightMvpMatrixID, 1, GL_FALSE, &lightMVP[0][0]);
 		glUniform3fv(cameraPositionID, 1, &eye[0]);
+		glUniform1f(uniform("time"), time);
 
 		glDepthMask(GL_FALSE);
 		drawObject({ &box, SKY, eye, glm::vec3(skySize) }, vp);

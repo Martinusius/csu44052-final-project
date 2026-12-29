@@ -11,6 +11,7 @@ uniform vec3 moonDirection;
 uniform vec3 objectPosition;
 uniform vec3 objectScale;
 uniform vec3 cameraPosition;
+uniform float time;
 uniform sampler2D depthMap;
 uniform sampler2D snowTexture;
 uniform sampler2D villageTexture;
@@ -47,6 +48,7 @@ const float bulbGrid = 3.0;
 const float bulbRadius = 0.25;
 const vec3 horizonColor = vec3(0.1, 0.19, 0.42);
 const vec3 zenithColor = vec3(0.03, 0.06, 0.16);
+const vec3 duskColor = vec3(0.5, 0.36, 0.4);
 
 const float snowTiling = 0.2;
 const float plankTiling = 0.4;
@@ -303,12 +305,17 @@ Hit trace(vec3 origin, vec3 dir) {
 
 vec3 skyGradient(vec3 dir) {
 	vec3 sky = mix(horizonColor, zenithColor, smoothstep(0.0, 0.6, dir.y));
-	float moonGlow = pow(max(dot(dir, moonDirection), 0.0), 6.0);
-	return sky + 0.25 * moonGlow * moonColor;
+	float dusk = max(-dot(dir, moonDirection), 0.0) * exp(-9.0 * abs(dir.y));
+	sky = mix(sky, duskColor, 0.6 * dusk);
+
+	float toMoon = max(dot(dir, moonDirection), 0.0);
+	float moonGlow = 0.25 * pow(toMoon, 6.0) + 0.6 * pow(toMoon, 300.0);
+	return sky + moonGlow * moonColor;
 }
 
 vec3 skyColor(vec3 dir) {
-	float star = random(floor(dir * starGrid)) < starChance ? 1.0 : 0.0;
+	float starRandom = random(floor(dir * starGrid)) / starChance;
+	float star = starRandom < 1.0 ? 1.0 + 0.6 * sin(time * 3.0 + starRandom * 40.0) : 0.0;
 	float starFade = smoothstep(0.0, 0.3, dir.y);
 	float moon = smoothstep(moonEdge, moonEdge + 0.0002, dot(dir, moonDirection));
 	return skyGradient(dir) + star * starFade + 3.0 * moon;
