@@ -55,6 +55,9 @@ const vec3 auroraPurple = vec3(0.6, 0.2, 1.0);
 
 const float snowTiling = 0.2;
 const float plankTiling = 0.4;
+const float pavingTiling = 0.3;
+const float streetCenter = 28.0;
+const float streetHalfWidth = 1.5;
 const float windowHalfWidth = 0.15;
 const float windowHalfHeight = 0.3;
 const float windowBarHalfWidth = 0.012;
@@ -70,6 +73,7 @@ const float minReflection = 0.4;
 const float lightRadius = 8.0;
 
 const float CELL_SIZE = 8.0;
+const float BLOCK_SIZE = CELL_SIZE * 4.0;
 const int MAX_OBJECTS = 2;
 const int GRID_SIZE = 32;
 const int LIGHT_TEXEL = MAX_OBJECTS * 2;
@@ -105,7 +109,11 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	if (mat == ROOF && n.y > 0.05) return snow;
 	if (mat == ROOF && n.y < -0.5) return vec3(0.15, 0.1, 0.07);
 	if (mat == SNOW) {
-		return snow;
+		vec2 street = abs(mod(p.xz, BLOCK_SIZE) - streetCenter);
+		float edge = streetHalfWidth + 0.15 * sin(p.x * 1.3) + 0.15 * sin(p.z * 1.7);
+		float snowCover = clamp(2.0 * (min(street.x, street.y) - edge), 0.2, 1.0);
+		float paving = texture(villageTexture, p.xz * pavingTiling).r;
+		return mix(stoneColor * paving, snow, snowCover);
 	}
 
 	if (mat == ICE) return iceColor;
