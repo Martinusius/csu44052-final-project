@@ -147,6 +147,24 @@ struct Mesh {
 		return mesh;
 	}
 
+	static Mesh star() {
+		const float angle = glm::radians(144.0f);
+		const glm::vec3 front(0.0f, 0.0f, 0.3f);
+
+		std::vector<glm::vec3> triangles;
+		glm::vec3 point(0.0f, 1.0f, 0.0f);
+
+		for (int i = 1; i <= 5; ++i) {
+			glm::vec3 nextPoint(std::sin(i * angle), std::cos(i * angle), 0.0f);
+			triangles.insert(triangles.end(), { front, point, nextPoint, -front, point, nextPoint });
+			point = nextPoint;
+		}
+
+		Mesh mesh;
+		mesh.build(triangles, glm::vec3(0.0f));
+		return mesh;
+	}
+
 	static Mesh disc() {
 		const int segments = 48;
 		const float twoPi = glm::two_pi<float>();

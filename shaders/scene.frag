@@ -24,6 +24,7 @@ const int ICE = 4;
 const int SKY = 5;
 const int METAL = 6;
 const int LAMP = 7;
+const int CHRISTMAS_TREE = 8;
 
 const int SHAPE_NONE = 0;
 const int SHAPE_BOX = 1;
@@ -38,6 +39,10 @@ const vec3 brownPaint = vec3(0.83, 0.54, 0.30);
 const vec3 metalColor = vec3(0.08);
 const vec3 windowColor = vec3(2.4, 1.35, 0.55);
 const vec3 lampColor = vec3(4.0, 2.6, 1.2);
+const vec3 goldBulb = vec3(2.6, 1.9, 0.9);
+const vec3 redBulb = vec3(2.6, 0.15, 0.1);
+const float bulbGrid = 3.0;
+const float bulbRadius = 0.25;
 const vec3 horizonColor = vec3(0.1, 0.19, 0.42);
 const vec3 zenithColor = vec3(0.03, 0.06, 0.16);
 
@@ -80,10 +85,10 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	vec3 local = p - position;
 	vec3 snow = texture(snowTexture, p.xz * snowTiling).rgb;
 
-	if (mat == TREE) {
+	if (mat == TREE || mat == CHRISTMAS_TREE) {
 		float layer = fract(local.y / scale.y / 0.22); 
-		if (layer < 0.15) return snow;
-		return vec3(0.02, 0.10, 0.04) * (1.0 - 0.6 * layer);
+		if (layer < 0.15 + 0.12 * sin(local.x * 5.0) * sin(local.z * 5.0)) return snow;
+		return vec3(0.03, 0.2, 0.07) * (1.0 - 0.6 * layer);
 	}
 	if (mat == ROOF && n.y > 0.05) return snow;
 	if (mat == ROOF && n.y < -0.5) return vec3(0.15, 0.1, 0.07);
@@ -111,6 +116,14 @@ float random(vec3 p) {
 vec3 getEmission(int mat, vec3 p, vec3 position, vec3 scale) {
 	if (mat == LAMP) return lampColor;
 	if (mat == WALL && isWindow(p, position, scale)) return windowColor;
+
+	float bulbRandom = random(floor(p * bulbGrid));
+	vec3 bulbCenter = vec3(0.25 + 0.5 * bulbRandom);
+
+	if (mat == CHRISTMAS_TREE && distance(fract(p * bulbGrid), bulbCenter) < bulbRadius) {
+		return bulbRandom < 0.3 ? redBulb : goldBulb;
+	}
+
 	return vec3(0.0);
 }
 

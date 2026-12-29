@@ -209,6 +209,7 @@ int main(void) {
 	roof = Mesh::roof(false);
 	rotatedRoof = Mesh::roof(true);
 	tree = Mesh::tree();
+	star = Mesh::star();
 	disc = Mesh::disc();
 
 	Rng snowRng(0, 0);

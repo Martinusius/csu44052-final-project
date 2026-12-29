@@ -38,7 +38,11 @@ const float LAMP_POST_HALF_WIDTH = 0.06f;
 const glm::vec3 LAMP_OFFSET(3.0f, 0.0f, 3.0f);
 const glm::vec3 LAMP_LIGHT(1.4f, 0.9f, 0.4f);
 
-Mesh box, roof, rotatedRoof, tree, disc;
+const glm::vec3 CHRISTMAS_TREE_SCALE(2.6f, 7.5f, 2.6f);
+const glm::vec3 STAR_OFFSET(0.0f, 7.5f, 0.0f);
+const glm::vec3 STAR_SCALE(0.6f);
+
+Mesh box, roof, rotatedRoof, tree, star, disc;
 
 enum Material {
 	SNOW,
@@ -48,7 +52,8 @@ enum Material {
 	ICE,
 	SKY,
 	METAL,
-	LAMP
+	LAMP,
+	CHRISTMAS_TREE
 };
 
 enum BlockType {
@@ -178,7 +183,10 @@ Cell cellAt(int cellX, int cellZ) {
 
 	glm::vec3 center = cellCenter + glm::vec3(rng.range(CELL_OFFSET), 0.0f, rng.range(CELL_OFFSET));
 
-	if (isVillage && random < HOUSE_CHANCE) {
+	if (isVillage && localX == 1 && localZ == 1) {
+		cell.add(&tree, CHRISTMAS_TREE, cellCenter, CHRISTMAS_TREE_SCALE);
+		cell.add(&star, LAMP, cellCenter + STAR_OFFSET, STAR_SCALE);
+	} else if (isVillage && random < HOUSE_CHANCE) {
 		addHouse(cell, center, rng);
 	} else if (isVillage && random < HOUSE_CHANCE + POND_CHANCE) {
 		addPond(cell, center, rng);
