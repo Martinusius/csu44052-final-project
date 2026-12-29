@@ -37,6 +37,8 @@ const vec3 iceColor = vec3(0.10, 0.17, 0.26);
 const vec3 redPaint = vec3(0.93, 0.18, 0.13);
 const vec3 brownPaint = vec3(0.83, 0.54, 0.30);
 const vec3 metalColor = vec3(0.08);
+const vec3 stoneColor = vec3(0.5, 0.47, 0.45);
+const vec3 doorColor = vec3(0.4, 0.2, 0.1);
 const vec3 windowColor = vec3(2.4, 1.35, 0.55);
 const vec3 lampColor = vec3(4.0, 2.6, 1.2);
 const vec3 goldBulb = vec3(2.6, 1.9, 0.9);
@@ -50,6 +52,11 @@ const float snowTiling = 0.2;
 const float plankTiling = 0.4;
 const float windowHalfWidth = 0.15;
 const float windowHalfHeight = 0.3;
+const float windowBarHalfWidth = 0.012;
+const float windowBarHalfHeight = 0.024;
+const float doorHalfWidth = 0.17;
+const float doorTop = 0.3;
+const float foundationTop = -0.75;
 const float starGrid = 300.0;
 const float starChance = 0.003;
 const float moonEdge = 0.9993;
@@ -100,13 +107,19 @@ vec3 getAlbedo(int mat, vec3 p, vec3 n, vec3 position, vec3 scale) {
 	if (mat == METAL || mat == LAMP) return metalColor;
 
 	float planks = texture(villageTexture, vec2(p.x + p.z, p.y) * plankTiling).g;
+	vec3 wallPosition = local / scale;
+
+	if (mat == WALL && n.z > 0.5 && abs(wallPosition.x) < doorHalfWidth && wallPosition.y < doorTop) return doorColor;
+	if (mat == WALL && wallPosition.y < foundationTop) return stoneColor * planks;
+
 	return mix(redPaint, brownPaint, fract(position.x)) * planks;
 }
 
 bool isWindow(vec3 p, vec3 position, vec3 scale) {
 	vec3 local = (p - position) / scale;
-	float along = fract(local.x + local.z);
-	return abs(along - 0.5) < windowHalfWidth && abs(local.y) < windowHalfHeight;
+	float x = abs(fract(local.x + local.z) - 0.5);
+	float y = abs(local.y);
+	return x > windowBarHalfWidth && x < windowHalfWidth && y > windowBarHalfHeight && y < windowHalfHeight;
 }
 
 float random(vec3 p) {
