@@ -49,6 +49,7 @@ const float bulbRadius = 0.25;
 const vec3 horizonColor = vec3(0.1, 0.19, 0.42);
 const vec3 zenithColor = vec3(0.03, 0.06, 0.16);
 const vec3 duskColor = vec3(0.5, 0.36, 0.4);
+const vec3 mountainColor = vec3(0.25, 0.32, 0.5);
 const vec3 auroraGreen = vec3(0.1, 1.0, 0.45);
 const vec3 auroraPurple = vec3(0.6, 0.2, 1.0);
 
@@ -315,6 +316,15 @@ vec3 skyGradient(vec3 dir) {
 	return sky + moonGlow * moonColor;
 }
 
+float mountainHeight(float angle) {
+	float height = 0.22;
+	height -= 0.1 * abs(sin(angle * 3.0 + 1.0));
+	height -= 0.06 * abs(sin(angle * 8.0));
+	height -= 0.03 * abs(sin(angle * 21.0 + 2.0));
+	height -= 0.012 * abs(sin(angle * 55.0));
+	return height;
+}
+
 vec3 aurora(vec3 dir) {
 	float angle = atan(dir.z, dir.x);
 	float bottomEdge = 0.28 + 0.06 * sin(angle * 3.0 + time * 0.1) + 0.03 * sin(angle * 8.0 - time * 0.15);
@@ -331,6 +341,12 @@ vec3 skyColor(vec3 dir) {
 	float star = starRandom < 1.0 ? 1.0 + 0.6 * sin(time * 3.0 + starRandom * 40.0) : 0.0;
 	float starFade = smoothstep(0.0, 0.3, dir.y);
 	float moon = smoothstep(moonEdge, moonEdge + 0.0002, dot(dir, moonDirection));
+
+	float height = mountainHeight(atan(dir.z, dir.x));
+	if (dir.y < height) {
+		return mix(skyGradient(dir), mountainColor, 0.8 * max(dir.y, 0.0) / height);
+	}
+
 	return skyGradient(dir) + (aurora(dir) + star) * starFade + 3.0 * moon;
 }
 
